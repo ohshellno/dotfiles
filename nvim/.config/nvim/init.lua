@@ -1,2 +1,1 @@
--- bootstrap lazy.nvim, LazyVim and your plugins
-require("config.lazy")
+/nix/store/7rvdmb6ji50wfnjkb85mfjr2c8fkndz0-home-manager-files/.config/nvim/init.lua

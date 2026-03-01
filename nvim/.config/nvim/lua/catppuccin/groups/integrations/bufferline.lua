@@ -1,4 +1,1 @@
-return {
-  get = function() return {} end,
-  get_theme = function() return {} end,
-}
+/nix/store/7rvdmb6ji50wfnjkb85mfjr2c8fkndz0-home-manager-files/.config/nvim/lua/catppuccin/groups/integrations/bufferline.lua

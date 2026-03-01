@@ -1,11 +1,1 @@
-return {
-  "rebelot/kanagawa.nvim",
-  lazy = false,
-  priority = 1000,
-  opts = {
-    transparent = true,
-  },
-  init = function()
-    vim.cmd.colorscheme("kanagawa")
-  end,
-}
+/nix/store/7rvdmb6ji50wfnjkb85mfjr2c8fkndz0-home-manager-files/.config/nvim/lua/plugins/kanagawa.lua

@@ -83,7 +83,7 @@ eval "$(zoxide init --cmd cd zsh)"
 #eval "$(oh-my-posh init zsh --config ~/.cache/oh-my-posh/themes/suazppuccin.toml)"
 eval "$(starship init zsh)"
 
-source ~/.zsh/zsh-transient-prompt/zsh-transient-prompt.plugin.zsh
+# source ~/.zsh/zsh-transient-prompt/zsh-transient-prompt.plugin.zsh
 
 # Path adjustments
 [ -s "$HOME/.config/envman/load.sh" ] && source "$HOME/.config/envman/load.sh"
