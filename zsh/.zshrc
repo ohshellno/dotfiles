@@ -91,5 +91,5 @@ export PATH="/home/ohshellno/.pixi/bin:$PATH"
 export GOPATH=/opt/go
 export PATH=$GOPATH/bin:$PATH
 export PATH="$HOME/.local/bin:$PATH"
-export STARSHIP_CONFIG=~/.config/starship/starship.toml
+#export STARSHIP_CONFIG=~/.config/starship/starship.toml
 export PATH=/home/ohshellno/.opencode/bin:$PATH
