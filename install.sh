@@ -5,12 +5,27 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Ask for the password once, up front, and keep sudo alive while packages
+# install; paru's own prompts would otherwise wait unseen behind the log.
+sudo -v
+while kill -0 "$$" 2>/dev/null; do sudo -n true; sleep 50; done &
+
 command -v paru >/dev/null || sudo pacman -S --needed --noconfirm paru
 
+log="$HOME/.dotfiles-install.log"
+: > "$log"
+mapfile -t pkgs < <(grep -v '^\s*#' packages.txt | tr -s ' \t' '\n' | grep .)
 failed=()
-while read -r pkg; do
-  paru -S --needed --noconfirm "$pkg" >/dev/null 2>&1 || failed+=("$pkg")
-done < <(grep -v '^\s*#' packages.txt | tr -s ' \t' '\n' | grep .)
+for i in "${!pkgs[@]}"; do
+  pkg=${pkgs[$i]}
+  printf '[%d/%d] %s ... ' "$((i + 1))" "${#pkgs[@]}" "$pkg"
+  if paru -S --needed --noconfirm --skipreview "$pkg" >>"$log" 2>&1 </dev/null; then
+    echo ok
+  else
+    echo failed
+    failed+=("$pkg")
+  fi
+done
 
 backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 while IFS= read -r -d '' file; do
@@ -29,6 +44,7 @@ sudo systemctl enable ly.service bluetooth.service tailscaled.service 2>/dev/nul
 
 if ((${#failed[@]})); then
   echo "Not installed (install by hand or drop from packages.txt): ${failed[*]}"
+  echo "Details for each are in $log"
 fi
 [ -d "$backup" ] && echo "Replaced files were moved to $backup"
 echo "Done. Log out and pick niri at the login screen."
