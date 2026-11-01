@@ -285,7 +285,7 @@ spawn-at-startup "ghostty" "--gtk-single-instance=true" "--quit-after-last-windo
 spawn-at-startup "awww-daemon"
 //spawn-at-startup "elephant"
 //spawn-at-startup "walker" "--gapplication-service"
-spawn-sh-at-startup "sleep 2; noctalia-start"
+spawn-sh-at-startup "sleep 2; $HOME/.local/bin/noctalia-start"
 spawn-sh-at-startup "sleep 1 && awww img $HOME/.config/backgrounds/black.jpg"
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
