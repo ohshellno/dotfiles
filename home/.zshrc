@@ -1,5 +1,5 @@
 # PATH
-export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:/usr/local/bin:$PATH"
 export PATH="$HOME/.pixi/bin:$PATH"
 export GOPATH=/opt/go
 export PATH="$GOPATH/bin:$HOME/.cargo/bin:$HOME/.opencode/bin:$PATH"

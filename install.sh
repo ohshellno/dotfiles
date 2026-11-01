@@ -38,6 +38,12 @@ while IFS= read -r -d '' file; do
 done < <(find home -type f -print0)
 stow --restow --target="$HOME" home
 
+# AI tools that are not packaged: Claude Code from its own installer, OMP
+# from npm through bun (it lands in ~/.bun/bin, which .zshrc puts on PATH).
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
+command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
+command -v omp >/dev/null || bun install -g @oh-my-pi/pi-coding-agent
+
 command -v bat >/dev/null && bat cache --build >/dev/null
 [ "$(basename "${SHELL:-}")" = zsh ] || chsh -s "$(command -v zsh)"
 sudo systemctl enable ly.service bluetooth.service tailscaled.service 2>/dev/null || true

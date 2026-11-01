@@ -12,13 +12,12 @@ to keep it.
    ```sh
    git clone https://github.com/ohshellno/dotfiles ~/dotfiles
    ~/dotfiles/install.sh
-   curl -fsSL https://claude.ai/install.sh | bash
    ```
 
-   `install.sh` ends by listing any package it could not install.
+   `install.sh` installs the packages, Claude Code and OMP, links the
+   configs, and ends by listing anything it could not install.
 3. Open `nvim` once so it installs its plugins, then run `:checkhealth`.
-4. OMP: follow its upstream install instructions, then
-   `omp plugin install github:ART1KZ/omp-grok-build`.
+4. In OMP: `omp plugin install github:ART1KZ/omp-grok-build`.
 
 ## Daily use
 
