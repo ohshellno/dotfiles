@@ -23,13 +23,15 @@ end
 local parsers = {
   "c", "cpp", "lua", "vim", "vimdoc", "query", "typescript", "javascript", "tsx",
   "rust", "python", "nix", "go", "gomod", "gosum", "gowork", "gotmpl", "gleam",
+  -- noice highlights the cmdline with these; render-markdown embeds these
+  "bash", "regex", "html", "latex", "yaml",
 }
 
 return {
   -- Core and UI
   { "catppuccin/nvim", name = "catppuccin", priority = 1000 },
   { "folke/which-key.nvim" },
-  { "folke/snacks.nvim", priority = 900 },
+  { "folke/snacks.nvim", priority = 1000 },
   { "folke/noice.nvim" },
   { "akinsho/bufferline.nvim" },
   { "famiu/bufdelete.nvim" },
@@ -90,8 +92,9 @@ return {
   { "rafamadriz/friendly-snippets" },
   { "Saghen/blink.compat" },
   { "mrcjkb/rustaceanvim", version = "^9" },
+  -- mojo.nvim keeps its parser in site/parser and checks it there; let it build.
   { "Sarctiann/mojo.nvim", commit = "902303031a50c5832cc8b3d0c465996cd00fd128",
-    build = "mkdir -p parser queries/mojo && cc -shared -fPIC -O2 tree-sitter/mojo/src/parser.c tree-sitter/mojo/src/scanner.c -Itree-sitter/mojo/src -o parser/mojo.so && cp tree-sitter/mojo/queries/* queries/mojo/" },
+    build = function() require("mojo.treesitter").compile_parser() end },
 
   -- Testing, tasks, debugging
   { "nvim-neotest/neotest" },

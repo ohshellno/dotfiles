@@ -341,9 +341,7 @@ end
 {"fidget-nvim",
 ["after"] = function()
   
-  require("fidget").setup({["integration"] = {["nvim-tree"] = {},
-["xcodebuild-nvim"] = {}},
-["logger"] = {["float_precision"] = 0.010000,
+  require("fidget").setup({["logger"] = {["float_precision"] = 0.010000,
 ["level"] = vim.log.levels.WARN,
 ["max_size"] = 10000,
 ["path"] = string.format("%s/fidget.nvim.log", vim.fn.stdpath("cache"))
@@ -1517,14 +1515,24 @@ vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(args)
     local client = vim.lsp.get_client_by_id(args.data.client_id)
     if not client then return end
-    if client.supports_method("textDocument/inlayHint") then
+    if client:supports_method("textDocument/inlayHint") then
       vim.lsp.inlay_hint.enable(true, { bufnr = args.buf })
     end
   end,
 })
 
-vim.lsp.handlers["textDocument/hover"] = vim.lsp.with(vim.lsp.handlers.hover, hover_opts)
-vim.lsp.handlers["textDocument/signatureHelp"] = vim.lsp.with(vim.lsp.handlers.signature_help, signature_opts)
+-- Neovim 0.12 removed vim.lsp.with(), and hover/signature help no longer go
+-- through vim.lsp.handlers, so pass the window options to the functions.
+local buf_hover, buf_signature_help = vim.lsp.buf.hover, vim.lsp.buf.signature_help
+vim.lsp.buf.hover = function(opts)
+  return buf_hover(vim.tbl_extend("force", hover_opts, opts or {}))
+end
+vim.lsp.buf.signature_help = function(opts)
+  return buf_signature_help(vim.tbl_extend("force", signature_opts, opts or {}))
+end
+
+-- gopls also serves Go templates; give *.gotmpl files that filetype.
+vim.filetype.add({ extension = { gotmpl = "gotmpl" } })
 
 local wk = require("which-key")
 wk.add({

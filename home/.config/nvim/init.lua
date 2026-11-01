@@ -21,6 +21,8 @@ require("lazy").setup(require("plugins"), {
   defaults = { lazy = false },
   install = { colorscheme = { "catppuccin" } },
   change_detection = { notify = false },
+  -- No plugin here needs luarocks; skip it so :checkhealth lazy stays clean.
+  rocks = { enabled = false },
 })
 
 require("nvf")
