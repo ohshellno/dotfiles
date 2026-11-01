@@ -60,7 +60,16 @@ command -v omp >/dev/null || bun install -g @oh-my-pi/pi-coding-agent
 
 command -v bat >/dev/null && bat cache --build >/dev/null
 [ "$(basename "${SHELL:-}")" = zsh ] || chsh -s "$(command -v zsh)"
-sudo systemctl enable ly.service bluetooth.service tailscaled.service 2>/dev/null || true
+sudo systemctl enable bluetooth.service tailscaled.service 2>/dev/null || true
+# ly is the only login screen: CachyOS installs another display manager
+# (Plasma Login, or SDDM) that would start after ly and take over. ly runs
+# one instance per terminal; use tty1, where boot lands, in place of its
+# text login.
+for dm in plasmalogin sddm gdm lightdm; do
+  sudo systemctl disable "$dm.service" 2>/dev/null || true
+done
+sudo systemctl disable getty@tty1.service ly@tty2.service 2>/dev/null || true
+sudo systemctl enable ly@tty1.service
 
 if ((${#failed[@]})); then
   echo "Not installed (install by hand or drop from packages.txt): ${failed[*]}"
