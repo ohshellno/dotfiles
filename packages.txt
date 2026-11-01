@@ -9,7 +9,7 @@ stow duf dust glow doggo hyperfine neovim
 
 # Development
 uv shellcheck shfmt bash-language-server lua-language-server tree-sitter-cli
-zed devbox base-devel nodejs npm
+zed devbox base-devel nodejs npm github-cli
 
 # Language servers, formatters and debuggers the Neovim config calls
 clang lldb go gopls gofumpt delve gotestsum rust rust-analyzer cargo-nextest
