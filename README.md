@@ -15,7 +15,8 @@ to keep it.
    ```
 
    `install.sh` installs the packages, Claude Code and OMP, links the
-   configs, and ends by listing anything it could not install.
+   configs, runs `harden.sh`, and ends by listing anything it could not
+   install.
 3. Open `nvim` once so it installs its plugins, then run `:checkhealth`.
 4. In OMP: `omp plugin install github:ART1KZ/omp-grok-build`.
 
@@ -27,6 +28,16 @@ to keep it.
   `snaps` lists them.
 - `distrobox create -n kali -i docker.io/kalilinux/kali-rolling` for a Kali
   toolbox that cannot break the system.
+- `harden.sh` holds the system setup outside `~`: hourly snapshots of `/`
+  and `/home`, a firewall that only lets SSH in over Tailscale, DNS
+  encrypted to Quad9, no LLMNR/mDNS/avahi/KDE Connect, key-only sshd and
+  stricter kernel settings. Rerun it after changing it; it saves its output
+  to `/tmp/harden.log`. To open a port, add it there: each run resets the
+  firewall to what the script says. `snapper -c home list` works without
+  sudo.
+- Hotel or café Wi-Fi with a login page: DNS only goes to Quad9, so the page
+  will not load. `sudo rm /etc/NetworkManager/conf.d/dns.conf && sudo
+  systemctl restart NetworkManager`, log in, then rerun `harden.sh`.
 
 ## Notes
 

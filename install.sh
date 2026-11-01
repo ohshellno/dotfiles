@@ -70,6 +70,7 @@ for dm in plasmalogin sddm gdm lightdm; do
 done
 sudo systemctl disable getty@tty1.service ly@tty2.service 2>/dev/null || true
 sudo systemctl enable ly@tty1.service
+./harden.sh
 
 if ((${#failed[@]})); then
   echo "Not installed (install by hand or drop from packages.txt): ${failed[*]}"
