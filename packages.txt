@@ -18,7 +18,7 @@ typescript-language-server stylua
 
 # Desktop: niri with Noctalia, as on the NixOS setup
 niri xwayland-satellite ly ghostty fuzzel mako hyprlock awww
-noctalia-shell quickshell
+noctalia-shell
 grim slurp wl-clipboard brightnessctl pavucontrol playerctl
 polkit-gnome gnome-keyring network-manager-applet
 papirus-icon-theme bibata-cursor-theme ttf-jetbrains-mono-nerd
@@ -26,8 +26,8 @@ firefox remmina libreoffice-fresh
 pipewire pipewire-pulse wireplumber bluez bluez-utils blueman
 power-profiles-daemon upower
 
-# AI
-bun herdr
+# AI (Claude Code, OMP and herdr come from their own installers in install.sh)
+bun
 
 # Networking and security
 nmap tcpdump iperf3 wireshark-cli bind traceroute psmisc pciutils usbutils

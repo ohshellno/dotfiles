@@ -38,10 +38,12 @@ while IFS= read -r -d '' file; do
 done < <(find home -type f -print0)
 stow --restow --target="$HOME" home
 
-# AI tools that are not packaged: Claude Code from its own installer, OMP
-# from npm through bun (it lands in ~/.bun/bin, which .zshrc puts on PATH).
+# Tools that are not packaged: Claude Code and herdr from their own
+# installers, OMP from npm through bun (it lands in ~/.bun/bin, which .zshrc
+# puts on PATH).
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
+command -v herdr >/dev/null || curl -fsSL https://herdr.dev/install.sh | sh
 command -v omp >/dev/null || bun install -g @oh-my-pi/pi-coding-agent
 
 command -v bat >/dev/null && bat cache --build >/dev/null
