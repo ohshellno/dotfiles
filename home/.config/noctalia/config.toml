@@ -174,6 +174,7 @@ right = ["right"]
 up = ["up"]
 down = ["down"]
 
+# Widget labels that v4 showed on hover are off: v5 has no hover mode.
 [bar.main]
 position = "top"
 thickness = 34
@@ -245,17 +246,16 @@ theme_mode_changed = ""
 session_locked = ""
 session_unlocked = ""
 
+# v4 showed the distro logo uncolored; v5 has no distro-logo option.
 [widget.control-center]
-custom_image = "/usr/share/pixmaps/archlinux-logo.svg"
-custom_image_colorize = true
+custom_image = "/usr/share/icons/cachyos.svg"
+custom_image_colorize = false
 
 [widget.workspaces]
 hide_when_empty = true
 labels_only_when_occupied = true
 label_source = "name"
-focused_color = "primary"
-occupied_color = "on_surface"
-empty_color = "secondary"
+max_label_chars = 2
 
 [widget.active_window]
 max_length = 200.0
@@ -268,23 +268,23 @@ display_mode = "graphic"
 show_label = false
 
 [widget.network]
-show_label = true
+show_label = false
 
 [widget.bluetooth]
-show_label = true
+show_label = false
 
 [widget.output_volume]
 type = "volume"
 device = "output"
-show_label = true
+show_label = false
 
 [widget.settings]
 icon_color = "on_surface"
 
 [widget.clock]
-format = "{:%I:%M %p %a %b %d}"
-vertical_format = "{:%I:%M %p %a %b %d}"
-tooltip_format = "{:%I:%M %p %a %b %d}"
+format = "%-I:%M %p %a %b %-d"
+vertical_format = "%-I:%M %p %a %b %-d"
+tooltip_format = "%-I:%M %p %a %b %-d"
 
 [widget.notifications]
 hide_when_no_unread = true
