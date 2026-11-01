@@ -7,20 +7,17 @@ to keep it.
 ## Fresh install
 
 1. Install CachyOS with full-disk encryption and Btrfs (snapshots on).
-2. Clone and run:
+2. Run:
 
    ```sh
-   git clone <this repo> ~/dotfiles
+   git clone https://github.com/ohshellno/dotfiles ~/dotfiles
    ~/dotfiles/install.sh
+   curl -fsSL https://claude.ai/install.sh | bash
    ```
 
-3. Install the AI tools that are not packaged:
-
-   ```sh
-   curl -fsSL https://claude.ai/install.sh | bash   # Claude Code
-   ```
-
-   OMP: follow its upstream install instructions, then
+   `install.sh` ends by listing any package it could not install.
+3. Open `nvim` once so it installs its plugins, then run `:checkhealth`.
+4. OMP: follow its upstream install instructions, then
    `omp plugin install github:ART1KZ/omp-grok-build`.
 
 ## Daily use
