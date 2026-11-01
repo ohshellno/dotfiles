@@ -1,0 +1,38 @@
+# Installed with paru, which covers the CachyOS repos and the AUR.
+# A name that fails is reported at the end of install.sh, not fatal.
+
+# Shell and command line
+zsh starship eza bat git-delta fd ripgrep fzf zoxide atuin carapace-bin
+git lazygit btop tealdeer tree lsof inetutils rsync pv curl wget jq
+unzip zip file 7zip gawk make yazi fastfetch tmux nushell direnv just
+stow duf dust glow doggo hyperfine neovim
+
+# Development
+uv shellcheck shfmt bash-language-server lua-language-server tree-sitter-cli
+zed devbox base-devel nodejs npm
+
+# Language servers, formatters and debuggers the Neovim config calls
+clang lldb go gopls gofumpt delve gotestsum rust rust-analyzer cargo-nextest
+python-debugpy ruff basedpyright gleam nixd alejandra prettier
+typescript-language-server stylua
+
+# Desktop: niri with Noctalia, as on the NixOS setup
+niri xwayland-satellite ly ghostty fuzzel mako hyprlock awww
+noctalia-shell quickshell
+grim slurp wl-clipboard brightnessctl pavucontrol playerctl
+polkit-gnome gnome-keyring network-manager-applet
+papirus-icon-theme bibata-cursor-theme ttf-jetbrains-mono-nerd
+firefox remmina libreoffice-fresh
+pipewire pipewire-pulse wireplumber bluez bluez-utils blueman
+power-profiles-daemon upower
+
+# AI
+bun herdr
+
+# Networking and security
+nmap tcpdump iperf3 wireshark-cli bind traceroute psmisc pciutils usbutils
+iproute2 net-tools tailscale
+
+# Phones, boards and containers
+android-tools libimobiledevice usbmuxd ifuse esptool
+podman distrobox

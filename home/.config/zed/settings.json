@@ -1,0 +1,72 @@
+{
+  "agent": {
+    "dock": "right",
+    "favorite_models": [],
+    "model_parameters": []
+  },
+  "auto_install_extensions": {
+    "eslint": true,
+    "golang": true,
+    "mojo": true,
+    "python": true,
+    "typescript": true
+  },
+  "autosave": "on_window_change",
+  "buffer_font_family": "JetBrainsMono Nerd Font",
+  "buffer_font_size": 15,
+  "collaboration_panel": {
+    "dock": "left"
+  },
+  "disable_ai": true,
+  "edit_predictions": {
+    "allow_data_collection": "no"
+  },
+  "git_panel": {
+    "dock": "left"
+  },
+  "icon_theme": "Material Icon Theme",
+  "languages": {
+    "Mojo": {
+      "language_servers": [
+        "mojo-lsp-server"
+      ]
+    }
+  },
+  "lsp": {
+    "mojo-lsp-server": {
+      "binary": {
+        "arguments": [
+          "run",
+          "--",
+          "pixi",
+          "run",
+          "mojo-lsp-server"
+        ],
+        "path": "devbox"
+      }
+    }
+  },
+  "outline_panel": {
+    "dock": "left"
+  },
+  "project_panel": {
+    "dock": "left"
+  },
+  "telemetry": {
+    "diagnostics": false,
+    "metrics": false
+  },
+  "terminal": {
+    "font_family": "JetBrainsMono Nerd Font"
+  },
+  "theme": {
+    "dark": "Sombra",
+    "light": "One Light",
+    "mode": "dark"
+  },
+  "ui_font_size": 16,
+  "vim": {
+    "toggle_relative_line_numbers": true
+  },
+  "vim_mode": true
+}

@@ -1,0 +1,17 @@
+[delta]
+	minus-emph-style = "syntax #1a1a1a"
+	minus-style = "syntax #000000"
+	plus-emph-style = "syntax #1a1a1a"
+	plus-style = "syntax #000000"
+	syntax-theme = "Sombra"
+	zero-style = "syntax #000000"
+
+[init]
+	defaultBranch = "main"
+
+[pull]
+	rebase = false
+
+[user]
+	email = "353511602+ohshellno@users.noreply.github.com"
+	name = "ohshellno"

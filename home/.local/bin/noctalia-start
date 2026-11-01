@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Start Noctalia with its config and state under ~/.config/noctalia.
+export NOCTALIA_CONFIG_HOME="$HOME/.config"
+export NOCTALIA_STATE_HOME="$HOME/.config"
+if command -v noctalia >/dev/null 2>&1; then
+  exec noctalia "$@"
+fi
+exec qs -c noctalia-shell "$@"

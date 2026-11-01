@@ -1,0 +1,62 @@
+onboarding = false
+
+[keys]
+prefix = "ctrl+space"
+help = "prefix+?"
+reload_config = "prefix+r"
+
+# Pane navigation
+focus_pane_left = "prefix+h"
+focus_pane_down = "prefix+j"
+focus_pane_up = "prefix+k"
+focus_pane_right = "prefix+l"
+
+# tmux `_`/`"` split top-to-bottom and `|`/`%` split side-by-side.
+# Herdr's portable punctuation spelling is used for the equivalent
+# vertical and horizontal split actions.
+split_horizontal = "prefix+minus"
+split_vertical = "prefix+v"
+close_pane = "prefix+x"
+zoom = "prefix+z"
+# tmux uses `prefix+r` for reload, so leave Herdr's resize mode unset.
+resize_mode = ""
+edit_scrollback = "prefix+e"
+
+# Window actions
+previous_tab = "prefix+p"
+next_tab = "prefix+n"
+new_tab = "prefix+c"
+close_tab = "prefix+shift+x"
+
+[ui.sound]
+enabled = false
+
+[ui]
+show_agent_labels_on_pane_borders = true
+agent_panel_sort = "spaces"
+
+# Generated Sombra theme. Edit themes/sombra/tokens.nix.
+[theme]
+auto_switch = false
+name = "terminal"
+
+[theme.custom]
+accent = "#ffffff"
+blue = "#89dceb"
+green = "#a6e3a1"
+mauve = "#cba6f7"
+overlay0 = "#999999"
+overlay1 = "#a6adc8"
+panel_bg = "#000000"
+peach = "#fab387"
+red = "#f38ba8"
+subtext0 = "#a6adc8"
+surface0 = "#1a1a1a"
+surface1 = "#1a1a1a"
+surface_dim = "#555555"
+teal = "#94e2d5"
+text = "#ffffff"
+yellow = "#f9e2af"
+
+[terminal]
+default_shell = "omp"
