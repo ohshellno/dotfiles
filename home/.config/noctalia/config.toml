@@ -189,9 +189,9 @@ shadow = true
 auto_hide = false
 reserve_space = true
 capsule = false
-start = ["control-center", "workspaces", "active_window"]
-center = []
-end = ["battery", "network", "bluetooth", "output_volume", "settings", "clock", "notifications"]
+start = ["control-center", "spacer_3", "workspaces"]
+center = ["active_window"]
+end = ["battery", "network", "bluetooth", "output_volume", "settings", "spacer_2", "clock", "notifications"]
 
 [dock]
 enabled = false
@@ -246,22 +246,34 @@ theme_mode_changed = ""
 session_locked = ""
 session_unlocked = ""
 
-# v4 showed the distro logo uncolored; v5 has no distro-logo option.
+# v5 has no distro-logo option, so point at the CachyOS logo.
 [widget.control-center]
 custom_image = "/usr/share/icons/cachyos.svg"
-custom_image_colorize = false
+custom_image_colorize = true
+scale = 1.25
 
 [widget.workspaces]
+scale = 1.15
 hide_when_empty = true
 labels_only_when_occupied = true
 label_source = "name"
 max_label_chars = 2
 
 [widget.active_window]
+capsule = false
+scale = 1.4
 max_length = 200.0
 min_length = 0.0
-display = "icon_and_text"
+display = "icon_only"
 title_scroll = "on_hover"
+
+[widget.spacer_2]
+type = "spacer"
+length = 30
+
+[widget.spacer_3]
+type = "spacer"
+length = 30
 
 [widget.battery]
 display_mode = "graphic"
