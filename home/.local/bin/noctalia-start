@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Start Noctalia with its config and state under ~/.config/noctalia.
+# Start Noctalia v5 (the `noctalia` package) with its config in
+# ~/.config/noctalia. State stays in its default place (~/.local/state):
+# Noctalia reads every .toml in the config folder, so a state.toml kept
+# there would be parsed as config. The old noctalia-shell/noctalia-qs (v4,
+# Quickshell) packages cannot read this config.
 export NOCTALIA_CONFIG_HOME="$HOME/.config"
-export NOCTALIA_STATE_HOME="$HOME/.config"
-if command -v noctalia >/dev/null 2>&1; then
-  exec noctalia "$@"
-fi
-exec qs -c noctalia-shell "$@"
+exec noctalia "$@"

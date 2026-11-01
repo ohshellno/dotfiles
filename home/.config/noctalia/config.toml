@@ -1,8 +1,10 @@
 # Noctalia v5 config converted from the old v4 settings.json.
 # Keep user/GUI changes in settings.toml; this file is the repo-owned baseline.
 
-[shell]
+[accessibility]
 ui_scale = 1.0
+
+[shell]
 corner_radius_scale = 1.0
 font_family = "JetBrainsMono Nerd Font"
 time_format = "{:%I:%M %p}"
@@ -133,8 +135,6 @@ effects = true
 enable_overdrive = false
 enable_sounds = false
 sound_volume = 0.5
-volume_change_sound = ""
-notification_sound = ""
 
 [brightness]
 enable_ddcutil = false
@@ -148,6 +148,7 @@ temperature_night = 5570
 [location]
 auto_locate = false
 address = ""
+custom_schedule = true
 sunset = "18:30"
 sunrise = "06:30"
 
@@ -251,7 +252,7 @@ custom_image_colorize = true
 [widget.workspaces]
 hide_when_empty = true
 labels_only_when_occupied = true
-display = "name"
+label_source = "name"
 focused_color = "primary"
 occupied_color = "on_surface"
 empty_color = "secondary"

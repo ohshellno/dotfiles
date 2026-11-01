@@ -18,7 +18,7 @@ typescript-language-server stylua
 
 # Desktop: niri with Noctalia, as on the NixOS setup
 niri xwayland-satellite ly ghostty fuzzel mako hyprlock awww
-noctalia-shell
+noctalia
 grim slurp wl-clipboard brightnessctl pavucontrol playerctl
 polkit-gnome gnome-keyring network-manager-applet
 papirus-icon-theme bibata-cursor-theme ttf-jetbrains-mono-nerd
