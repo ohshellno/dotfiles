@@ -11,14 +11,12 @@ focus_pane_down = "prefix+j"
 focus_pane_up = "prefix+k"
 focus_pane_right = "prefix+l"
 
-# tmux `_`/`"` split top-to-bottom and `|`/`%` split side-by-side.
-# Herdr's portable punctuation spelling is used for the equivalent
-# vertical and horizontal split actions.
+# prefix+minus splits top-to-bottom, prefix+v side-by-side.
 split_horizontal = "prefix+minus"
 split_vertical = "prefix+v"
 close_pane = "prefix+x"
 zoom = "prefix+z"
-# tmux uses `prefix+r` for reload, so leave Herdr's resize mode unset.
+# Leave Herdr's resize mode unbound.
 resize_mode = ""
 edit_scrollback = "prefix+e"
 

@@ -4,7 +4,7 @@
 # Shell and command line
 zsh starship eza bat git-delta fd ripgrep fzf zoxide atuin carapace-bin
 git lazygit btop tealdeer tree lsof inetutils rsync pv curl wget jq
-unzip zip file 7zip gawk make yazi fastfetch tmux nushell direnv just
+unzip zip file 7zip gawk make yazi fastfetch nushell direnv just
 stow duf dust glow doggo hyperfine neovim
 
 # Development
