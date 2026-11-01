@@ -31,6 +31,8 @@ backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 while IFS= read -r -d '' file; do
   rel=${file#home/}
   target="$HOME/$rel"
+  # Through a linked folder the target already is this file; leave it.
+  [ "$(realpath -m "$target")" = "$(realpath -m "$file")" ] && continue
   if [ -e "$target" ] && [ ! -L "$target" ]; then
     mkdir -p "$backup/$(dirname "$rel")"
     mv "$target" "$backup/$rel"
