@@ -27,6 +27,16 @@ for i in "${!pkgs[@]}"; do
   fi
 done
 
+# Link files, never whole folders, so anything an app or installer creates
+# lands in ~ and not in this repository. Undo links from earlier runs first;
+# files written into a linked folder back then move out to their real place.
+stow --delete --target="$HOME" home 2>/dev/null || true
+git ls-files -z --others --exclude-standard home | while IFS= read -r -d '' file; do
+  dest="$HOME/${file#home/}"
+  mkdir -p "$(dirname "$dest")"
+  mv "$file" "$dest"
+done
+
 backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 while IFS= read -r -d '' file; do
   rel=${file#home/}
@@ -38,7 +48,7 @@ while IFS= read -r -d '' file; do
     mv "$target" "$backup/$rel"
   fi
 done < <(find home -type f -print0)
-stow --restow --target="$HOME" home
+stow --no-folding --restow --target="$HOME" home
 
 # Tools that are not packaged: Claude Code and herdr from their own
 # installers, OMP from npm through bun (it lands in ~/.bun/bin, which .zshrc
