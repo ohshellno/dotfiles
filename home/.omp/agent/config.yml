@@ -1,0 +1,17 @@
+setupVersion: 2
+modelRoles:
+  advisor: anthropic/claude-fable-5-1
+  default: anthropic/claude-opus-5-5
+theme:
+  dark: Sombra
+statusLine:
+  preset: ascii
+  separator: ascii
+  transparent: false
+personality: friendly
+symbolPreset: nerd
+composer:
+  shape: pi
+  tokenRate: true
+title:
+  icons: nf+emoji
