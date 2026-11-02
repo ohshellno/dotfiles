@@ -109,12 +109,78 @@ fs.protected_regular = 2
 EOF
 sysctl --system >/dev/null
 
+# Lid: logind never sleeps on the lid; lid-sleep decides instead. With the
+# lid closed on battery for 2 minutes it suspends, so it cannot cook or
+# drain in a bag. Plugged in within those 2 minutes (or at any point while
+# closed), it stays awake and SSH over Tailscale keeps working. "On
+# battery" is the battery discharging, so any charger counts, including
+# one holding it at the charge limit. niri locks the screen on lid close.
+install -d /etc/systemd/logind.conf.d
+cat >/etc/systemd/logind.conf.d/50-lid.conf <<'EOF'
+[Login]
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+HandleLidSwitchDocked=ignore
+EOF
+# Reload only: restarting logind would end the running sessions.
+systemctl kill -s HUP systemd-logind
+cat >/usr/local/bin/lid-sleep <<'EOF'
+#!/bin/sh
+# Suspend once the lid has been closed on battery for 2 minutes.
+grace=120 step=10 closed_for=0
+while sleep "$step"; do
+  if grep -q closed /proc/acpi/button/lid/*/state &&
+    grep -qx Discharging /sys/class/power_supply/BAT0/status; then
+    closed_for=$((closed_for + step))
+    if [ "$closed_for" -ge "$grace" ]; then
+      systemctl suspend
+      closed_for=0
+    fi
+  else
+    closed_for=0
+  fi
+done
+EOF
+chmod 755 /usr/local/bin/lid-sleep
+cat >/etc/systemd/system/lid-sleep.service <<'EOF'
+[Unit]
+Description=Suspend after 2 minutes with the lid closed on battery
+
+[Service]
+ExecStart=/usr/local/bin/lid-sleep
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable lid-sleep.service
+systemctl restart lid-sleep.service
+
+# Battery: a lithium cell left at 100% on the charger wears fastest. The
+# ThinkPad firmware stops charging at 80% and starts again below 75%; the
+# udev rule sets that at every boot, the loop sets it now.
+cat >/etc/udev/rules.d/90-battery-charge-limit.rules <<'EOF'
+SUBSYSTEM=="power_supply", KERNEL=="BAT0", ACTION=="add", ATTR{charge_control_start_threshold}="75", ATTR{charge_control_end_threshold}="80"
+EOF
+bat=/sys/class/power_supply/BAT0
+if [ -w "$bat/charge_control_end_threshold" ]; then
+  echo 75 >"$bat/charge_control_start_threshold"
+  echo 80 >"$bat/charge_control_end_threshold"
+fi
+
 echo "== firewall"
 ufw status verbose
 echo "== dns"
 resolvectl status --no-pager | grep -E 'Global|Link|Protocols|DNS Server' || true
 echo "== snapshots"
 snapper list-configs
+echo "== lid and battery"
+busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+  org.freedesktop.login1.Manager HandleLidSwitch
+systemctl is-active lid-sleep.service
+[ -r "$bat/charge_control_end_threshold" ] &&
+  echo "charge $(cat "$bat/charge_control_start_threshold")-$(cat "$bat/charge_control_end_threshold")%"
 echo "== listening"
 ss -tulnp
 echo "Done. Saved to /tmp/harden.log"

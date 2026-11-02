@@ -31,10 +31,13 @@ to keep it.
 - `harden.sh` holds the system setup outside `~`: hourly snapshots of `/`
   and `/home`, a firewall that only lets SSH in over Tailscale, DNS
   encrypted to Quad9, no LLMNR/mDNS/avahi/KDE Connect, key-only sshd and
-  stricter kernel settings. Rerun it after changing it; it saves its output
-  to `/tmp/harden.log`. To open a port, add it there: each run resets the
-  firewall to what the script says. `snapper -c home list` works without
-  sudo.
+  stricter kernel settings. It also keeps the laptop awake with the lid
+  closed on the charger (screen locked and off, so SSH still works); closed
+  on battery for 2 minutes it sleeps, so plugging in right after closing is
+  fine. The battery charges only between 75% and 80%. Rerun it
+  after changing it; it saves its output to `/tmp/harden.log`. To open a
+  port, add it there: each run resets the firewall to what the script says.
+  `snapper -c home list` works without sudo.
 - Hotel or café Wi-Fi with a login page: DNS only goes to Quad9, so the page
   will not load. `sudo rm /etc/NetworkManager/conf.d/dns.conf && sudo
   systemctl restart NetworkManager`, log in, then rerun `harden.sh`.

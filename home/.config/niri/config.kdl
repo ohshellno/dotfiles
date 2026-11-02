@@ -370,6 +370,13 @@ window-rule {
     open-maximized-to-edges false
     open-fullscreen false
 }
+
+// Lock whenever the lid closes. The laptop stays awake for SSH while on the
+// charger; after 2 minutes closed on battery it sleeps (see harden.sh).
+switch-events {
+    lid-close { spawn "noctalia" "msg" "session" "lock"; }
+}
+
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
