@@ -2,6 +2,7 @@ setupVersion: 2
 modelRoles:
   advisor: anthropic/claude-fable-5-1
   default: anthropic/claude-opus-5-5
+  memory: anthropic/claude-haiku-5-5
 theme:
   dark: Sombra
 statusLine:
@@ -17,3 +18,9 @@ title:
   icons: nf+emoji
 dev:
   autoqaConsent: denied
+memory:
+  backend: mnemopi
+mnemopi:
+  scoping: per-project-tagged
+autolearn:
+  enabled: true
