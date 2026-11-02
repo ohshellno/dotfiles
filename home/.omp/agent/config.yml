@@ -15,3 +15,5 @@ composer:
   tokenRate: true
 title:
   icons: nf+emoji
+dev:
+  autoqaConsent: denied
