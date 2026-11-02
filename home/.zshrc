@@ -188,7 +188,7 @@ alias vim='nvim'
 alias edit='nvim'
 alias open='nvim'
 
-alias ls='eza -la --icons --group-directories-first'
+alias ls='eza -l --icons --group-directories-first'
 alias ll='eza -lah --icons --group-directories-first'
 alias la='eza -la --icons --group-directories-first'
 alias tree='eza --tree -L 2 --icons'
