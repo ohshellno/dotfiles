@@ -16,7 +16,7 @@ security change matters, not just what it does.
   it stays awake for SSH; after 2 minutes closed on battery it sleeps
   (`lid-sleep.service`). The battery charges only between 75% and 80%.
 
-## ~/dotfiles is the source of truth
+## ~/.dotfiles is the source of truth
 
 - Everything under `home/` is linked into `~` file by file with GNU Stow.
   Edit configs in the repo; anything not in the repo is lost on reflash.

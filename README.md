@@ -10,8 +10,8 @@ to keep it.
 2. Run:
 
    ```sh
-   git clone https://github.com/ohshellno/dotfiles ~/dotfiles
-   ~/dotfiles/install.sh
+   git clone https://github.com/ohshellno/dotfiles ~/.dotfiles
+   ~/.dotfiles/install.sh
    ```
 
    `install.sh` installs the packages, Claude Code and OMP, links the

@@ -365,7 +365,7 @@ reload() {
 }
 
 zshrc() {
-  nvim "$HOME/dotfiles/home/.zshrc"
+  nvim "$HOME/.dotfiles/home/.zshrc"
 }
 
 # Integrations
