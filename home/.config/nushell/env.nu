@@ -1,4 +1,4 @@
-$env.GOPATH = "/opt/go"
+$env.GOPATH = ($env.HOME | path join ".local" "share" "go")
 
 let path_additions = [
   ($env.HOME | path join ".local" "bin")
