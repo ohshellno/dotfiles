@@ -384,6 +384,7 @@ binds {
     Mod+Space { spawn "fuzzel"; }
 
     Super+Alt+L { spawn "hyprlock"; }
+    Mod+Alt+C { spawn "noctalia" "msg" "caffeine-toggle"; }
     Super+Alt+S allow-when-locked=true { spawn-sh "pkill orca || exec orca"; }
 
     XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+ -l 1.0"; }

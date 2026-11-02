@@ -105,7 +105,7 @@ brightness = true
 wifi = false
 bluetooth = false
 power_profile = false
-caffeine = false
+caffeine = true
 dnd = false
 lock_keys = false
 keyboard_layout = false
@@ -155,16 +155,25 @@ sunrise = "06:30"
 [idle]
 pre_action_fade_seconds = 5.0
 
+# Lock after 5 minutes idle, screen off 30 s later. The caffeine button in
+# the bar pauses every behavior here, for when the laptop is at home.
 [idle.behavior.lock]
-timeout = 660
-command = "noctalia:session lock"
-enabled = false
+timeout = 300
+action = "lock"
+enabled = true
 
 [idle.behavior.screen-off]
-timeout = 600
-command = "noctalia:dpms-off"
-resume_command = "noctalia:dpms-on"
-enabled = false
+timeout = 330
+action = "screen_off"
+enabled = true
+
+# Sleep after 15 minutes idle, but only on battery: on the charger it stays
+# awake for SSH, like lid-sleep in harden.sh.
+[idle.behavior.battery-sleep]
+timeout = 900
+action = "command"
+command = "grep -qx Discharging /sys/class/power_supply/BAT0/status && systemctl suspend"
+enabled = true
 
 [keybinds]
 validate = ["return", "kp_enter"]
@@ -191,7 +200,7 @@ reserve_space = true
 capsule = false
 start = ["control-center", "spacer_3", "workspaces"]
 center = ["active_window"]
-end = ["battery", "network", "bluetooth", "output_volume", "settings", "spacer_2", "clock", "notifications"]
+end = ["caffeine", "battery", "network", "bluetooth", "output_volume", "settings", "spacer_2", "clock", "notifications"]
 
 [dock]
 enabled = false
