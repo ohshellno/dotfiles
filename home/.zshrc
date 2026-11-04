@@ -382,3 +382,9 @@ if command -v atuin >/dev/null 2>&1; then
 fi
 
 [ -s "$HOME/.config/envman/load.sh" ] && source "$HOME/.config/envman/load.sh"
+
+# Start omp in its own empty base, away from configs and keys.
+omp() {
+  mkdir -p "$HOME/.base"
+  command omp --cwd "$HOME/.base" "$@"
+}

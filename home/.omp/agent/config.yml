@@ -21,6 +21,6 @@ dev:
 memory:
   backend: mnemopi
 mnemopi:
-  scoping: per-project-tagged
+  scoping: global
 autolearn:
   enabled: true
