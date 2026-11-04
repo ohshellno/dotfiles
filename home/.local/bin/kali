@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# kali: a throwaway Kali shell that only sees ~/Projects/0day/pwn.
+# No network unless --net, no host identity, wiped when you exit.
+# A second `kali` while one is open joins the same container.
+set -euo pipefail
+
+image=localhost/kali-pwn
+# Kept outside /home so mount paths in the container don't show my username;
+# harden.sh creates /srv/kali. ~/Projects/0day links to /srv/kali/0day.
+work=/srv/kali/0day/pwn
+podman=(podman --root /srv/kali/storage) # an array, so `exec` keeps --root
+[ -w /srv/kali ] || { echo "kali: /srv/kali missing, run ~/.dotfiles/harden.sh" >&2; exit 1; }
+net=(--network none)
+
+build() (
+  ctx=$(mktemp -d)
+  trap 'rm -rf "$ctx"' EXIT
+  cp -L "$HOME/.config/kali/Containerfile" "$HOME/.config/kali/zshrc" \
+    "$HOME/.config/starship.toml" "$HOME/.config/zsh/sombra.zsh" "$ctx/"
+  "${podman[@]}" build --pull=newer -t "$image" "$ctx"
+)
+
+case "${1:-}" in
+  "") ;;
+  --net) net=(--dns-search .) ;; # . drops box's tailnet search domain
+  --build) build; exit ;;
+  *) echo "usage: kali [--net | --build]" >&2; exit 2 ;;
+esac
+
+if "${podman[@]}" container exists kali; then
+  exec "${podman[@]}" exec -it kali zsh
+fi
+
+"${podman[@]}" image exists "$image" || build
+mkdir -p "$work"
+
+# Podman's default seccomp filter, plus the one personality() call gdb
+# makes to turn off ASLR (ADDR_NO_RANDOMIZE) while you debug.
+seccomp="${XDG_RUNTIME_DIR:-/tmp}/kali-seccomp.json"
+jq '.syscalls += [{"names": ["personality"], "action": "SCMP_ACT_ALLOW",
+  "args": [{"index": 0, "value": 262144, "op": "SCMP_CMP_EQ"}]}]' \
+  /usr/share/containers/seccomp.json >"$seccomp"
+
+exec "${podman[@]}" run --rm -it --name kali --hostname kali --no-hosts "${net[@]}" \
+  --userns keep-id:uid=1000,gid=1000 \
+  --cap-drop all --security-opt no-new-privileges \
+  --security-opt "seccomp=$seccomp" \
+  --mount "type=bind,src=$work,dst=/home/hacker/pwn" \
+  "$image"

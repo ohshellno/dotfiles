@@ -26,12 +26,15 @@ to keep it.
   From the phone: `ssh box`, then `ai`.
 - `up` updates the system. `snap "before X"` takes a snapshot first;
   `snaps` lists them.
-- `distrobox create -n kali -i docker.io/kalilinux/kali-rolling` for a Kali
-  toolbox that cannot break the system.
-- `harden.sh` holds the system setup outside `~`: hourly snapshots of `/`
-  and `/home`, a firewall that only lets SSH in over Tailscale, DNS
-  encrypted to Quad9, no LLMNR/mDNS/avahi/KDE Connect, key-only sshd and
-  stricter kernel settings. It also keeps the laptop awake with the lid
+- `kali` opens a throwaway Kali shell (podman) that only sees
+  `~/Projects/0day/pwn`: no network unless `kali --net`, nothing that
+  names box or me, wiped on exit. `kali --build` rebuilds it from
+  `~/.config/kali/`.
+- `harden.sh` holds the system setup outside `~`: hourly snapshots of `/`,
+  `/home` and `/srv/kali/0day`, a firewall that only lets SSH in over
+  Tailscale, DNS encrypted to Quad9, no LLMNR/mDNS/avahi/KDE Connect,
+  key-only sshd and stricter kernel settings. It also keeps the laptop
+  awake with the lid
   closed on the charger (screen locked and off, so SSH still works); closed
   on battery for 2 minutes it sleeps, so plugging in right after closing is
   fine. The battery charges only between 75% and 80%. Rerun it

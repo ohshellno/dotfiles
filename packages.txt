@@ -35,4 +35,4 @@ iproute2 net-tools tailscale
 
 # Phones, boards and containers
 android-tools libimobiledevice usbmuxd ifuse esptool
-podman distrobox
+podman

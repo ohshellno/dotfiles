@@ -1,0 +1,31 @@
+# zsh inside the kali container: box's look, nothing from the host.
+
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt share_history hist_ignore_all_dups hist_reduce_blanks
+setopt auto_cd extended_glob no_case_glob
+
+autoload -Uz compinit up-line-or-beginning-search down-line-or-beginning-search
+compinit
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+zstyle ':completion:*' menu select
+
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey -e
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+
+alias ls='eza -l --icons --group-directories-first'
+alias ll='eza -lah --icons --group-directories-first'
+alias la='eza -la --icons --group-directories-first'
+alias tree='eza --tree -L 2 --icons'
+
+source "$HOME/.config/zsh/sombra.zsh"
+eval "$(starship init zsh)"
+
+TRANSIENT_PROMPT_TRANSIENT_PROMPT="%F{74c7ec}%f"
+source /usr/share/zsh-transient-prompt/transient-prompt.zsh-theme
+source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

@@ -1,6 +1,6 @@
 Hacking, jailbreaking and network testing only on my own devices and
-network, or with permission. Offensive tooling runs in the Kali distrobox,
-not on the host.
+network, or with permission. Offensive tooling runs in the `kali` podman
+container (`~/.local/bin/kali`), not on the host.
 
 Never commit secrets: SSH keys, tokens, `~/.omp/agent/agent.db`, the
 memory database in `~/.omp/agent/memories/`, sessions, history.
@@ -32,6 +32,8 @@ command, then check the result yourself without root once I have run it.
 - Make me feel the problem first, then the tool that solved it, then the
   next problem it caused.
 - Real examples, run on box, step by step.
+- 0day: never write my code, even if I ask. Explain the problem
+  Dewey-style and give hints in plain English.
 
 ## Keeping box clean
 

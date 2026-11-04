@@ -1,0 +1,38 @@
+# The kali container: tools for breaking C programs, box's look, and nothing
+# that identifies the host. `kali --build` builds it from this file.
+FROM docker.io/kalilinux/kali-rolling
+
+# pwndbg is not in Kali's repos; pin the upstream .deb and check its hash.
+ARG PWNDBG=2026.10.28
+ARG PWNDBG_SHA256=9606564b819777af7517c1e9f9ddd0f02257e5ebc99b13c39a1ebe740c361285
+ADD https://github.com/pwndbg/pwndbg/releases/download/${PWNDBG}/pwndbg_${PWNDBG}_amd64.deb /tmp/pwndbg.deb
+ADD https://raw.githubusercontent.com/olets/zsh-transient-prompt/bdd5917f38db4b4995134e8fb0251ce01cd9a068/transient-prompt.zsh-theme /usr/share/zsh-transient-prompt/transient-prompt.zsh-theme
+
+RUN echo "${PWNDBG_SHA256}  /tmp/pwndbg.deb" | sha256sum -c - \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      gcc libc6-dev make afl++ /tmp/pwndbg.deb \
+      zsh zsh-autosuggestions zsh-syntax-highlighting starship eza \
+ && rm -rf /var/lib/apt/lists/* /tmp/pwndbg.deb \
+ && chmod 644 /usr/share/zsh-transient-prompt/transient-prompt.zsh-theme \
+ && useradd -m -u 1000 -s /usr/bin/zsh hacker
+
+COPY --chown=hacker:hacker zshrc /home/hacker/.zshrc
+COPY --chown=hacker:hacker starship.toml /home/hacker/.config/starship.toml
+COPY --chown=hacker:hacker sombra.zsh /home/hacker/.config/zsh/sombra.zsh
+
+# kali runs with --no-hosts so box's name and LAN IP stay out; this
+# keeps localhost working for servers you build and attack.
+COPY <<EOF /etc/hosts
+127.0.0.1 localhost kali
+::1 localhost
+EOF
+
+# box pipes core dumps to systemd-coredump, which AFL++ would refuse.
+ENV LANG=C.UTF-8 \
+    AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 \
+    AFL_SKIP_CPUFREQ=1
+
+USER hacker
+WORKDIR /home/hacker/pwn
+CMD ["zsh"]

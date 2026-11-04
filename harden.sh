@@ -22,6 +22,21 @@ snapper -c home set-config TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes \
   ALLOW_USERS="$user" SYNC_ACL=yes
 systemctl enable --now snapper-timeline.timer snapper-cleanup.timer
 
+# The kali container keeps its podman storage and ~/Projects/0day (a link here)
+# outside /home, so a program in the container cannot read my username from its
+# mount paths. 0day is its own subvolume with the same hourly snapshots as
+# /home, since /srv is not in either snapshot set.
+install -d -o "$user" -g "$user" -m 700 /srv/kali
+if [ ! -d /srv/kali/0day ]; then
+  btrfs subvolume create /srv/kali/0day
+  chown "$user:$user" /srv/kali/0day
+fi
+[ -f /etc/snapper/configs/0day ] || snapper -c 0day create-config /srv/kali/0day
+snapper -c 0day set-config TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes \
+  TIMELINE_LIMIT_HOURLY=5 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=0 \
+  TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 \
+  ALLOW_USERS="$user" SYNC_ACL=yes
+
 # Nothing should listen on the network unasked. KDE Connect is unused;
 # avahi (mDNS) has no printer to find. Masked, because D-Bus would
 # otherwise start avahi again on demand.

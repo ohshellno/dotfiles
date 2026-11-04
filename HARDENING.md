@@ -60,11 +60,14 @@ built-ins). Afterwards confirm that lockdown is still `none` and
 `sig_enforce=N` (VirtualBox/VMware modules need both) and that a snapshot
 entry boots. Later: TPM2 + PIN LUKS unlock.
 
-## 4. Kali distrobox (open)
+## 4. Kali container (done)
 
-Not created yet. Create it with a separate home (`--home ~/containers/kali`), or
-it mounts my real `$HOME` and its tools can read `~/.ssh` and tokens. The
-README's command lacks the flag.
+Not distrobox: it shares the whole `$HOME` by design, so its tools could
+read `~/.ssh` and tokens. `kali` is a rootless podman container that only
+mounts `pwn/`, drops all capabilities, has no network unless `--net`, and
+hides box's hostname, LAN IP and tailnet name. Its storage and 0day live
+in `/srv/kali` (made by `harden.sh`), so mount paths in the container don't show
+my username. Still visible: the disk's LUKS ID, which only a VM would hide.
 
 ## 5. AI agents (open)
 
