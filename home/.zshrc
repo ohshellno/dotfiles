@@ -227,8 +227,8 @@ dstatus() { direnv status; }
 ai()       { HERDR_CONFIG_PATH="$HOME/.config/herdr/omp.toml" herdr --session omp; }
 aiclaude() { HERDR_CONFIG_PATH="$HOME/.config/herdr/claude.toml" herdr --session claude; }
 
-# CachyOS system
-up() { paru -Syu "$@"; }
+# CachyOS system. omp updates outside paru, and each update resets its banner.
+up() { paru -Syu "$@" && omp update && omp-box-banner; }
 snap() { sudo snapper -c root create -d "${*:-manual}"; }
 snaps() { sudo snapper -c root list; }
 
