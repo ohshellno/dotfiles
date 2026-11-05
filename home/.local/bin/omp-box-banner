@@ -1,27 +1,69 @@
 #!/usr/bin/env bun
 // Make omp's welcome banner say "box" instead of "omp". omp has no setting
-// for it: the wordmark is baked into its bundled cli.js, and every omp update
-// ships a fresh copy, so rerun this after updating. Rerunning is harmless.
+// for it: the wordmark and its layout are baked into the bundled cli.js, and
+// every omp update ships a fresh copy, so rerun this after updating.
+// Rerunning is harmless.
 import { realpathSync, renameSync, writeFileSync } from "node:fs";
 
-// The wordmark rows exactly as they appear in the bundle (\u escapes and all).
+// The omp wordmark exactly as it appears in the bundle (\u escapes and all).
 const OMP = String.raw`["\u2584\u2580\u2580\u2584 \u2588\u2580\u2584\u2580\u2584 \u2588\u2580\u2580\u2584","\u2580\u2584\u2584\u2580 \u2588 \u2588 \u2588 \u2588\u2584\u2584\u2580","           \u2588"]`;
-// "box" in the same half-blocks: the top row holds the l and the i's dot.
-const BOX = String.raw`["\u2588","\u2588\u2580\u2580\u2584 \u2584\u2580\u2580\u2584 \u2580\u2584\u2580","\u2588\u2584\u2584\u2580 \u2580\u2584\u2584\u2580 \u2584\u2580\u2584"]`;
+// "box", four rows tall with two-column strokes:
+// ██
+// ██▄▄▄▄    ▄▄▄▄   ▄▄  ▄▄
+// ██   ██  ██  ██   ▀██▀
+// ██▄▄▄█▀  ▀█▄▄█▀  ▄█▀▀█▄
+// The bundle is read as Latin-1, so the blocks go in as \u escapes.
+const BOX = JSON.stringify([
+	"██",
+	"██▄▄▄▄    ▄▄▄▄   ▄▄  ▄▄",
+	"██   ██  ██  ██   ▀██▀",
+	"██▄▄▄█▀  ▀█▄▄█▀  ▄█▀▀█▄",
+]).replace(/[^\x00-\x7f]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+// omp sets its wordmark from the logo's second row and puts the version right
+// under it. The taller "box" starts on the first row, and a blank row plus
+// one extra logo-width row put the version a line below the letters.
+const ID = String.raw`[\w$]+`;
+const LAYOUT = new RegExp(
+	String.raw`let (${ID})=\["",(\.\.\.(${ID})\.map\(\((${ID})\)=>${ID}\.bold\(${ID}\.fg\("text",\4\)\)\)),(${ID})\];return (${ID})\.map\(\((${ID}),(${ID})\)=>\`\$\{\7\}\$\{(${ID})\(`,
+);
+const LAYOUT_DONE = new RegExp(String.raw`\.map\(\((${ID})\)=>${ID}\.bold\(${ID}\.fg\("text",\1\)\)\),"",${ID}\];return\[\.\.\.`);
+
+const fail = (what: string): never => {
+	console.error(`${what} not found in ${cli}: omp changed its banner, update this script`);
+	process.exit(1);
+};
 
 const omp = Bun.which("omp");
 if (!omp) throw new Error("omp is not on PATH");
 const cli = realpathSync(omp);
-const source = await Bun.file(cli).text();
+let source = await Bun.file(cli).text();
+const original = source;
 
-if (source.includes(BOX)) {
+if (!source.includes(BOX)) {
+	if (!source.includes(OMP)) fail("wordmark");
+	source = source.replace(OMP, BOX);
+}
+
+if (!LAYOUT_DONE.test(source)) {
+	const match = LAYOUT.exec(source) ?? fail("banner layout");
+	const [all, beside, rows, wordmark, , version, logo, row, index, pad] = match;
+	// The logo-width constant is declared right before the wordmark.
+	const width =
+		new RegExp(String.raw`(${ID})=Math\.max\(\.\.\.${ID}\.map\(\(${ID}\)=>${ID}\.length\)\),${wordmark.replace(/\$/g, "\\$")}=`).exec(
+			source,
+		)?.[1] ?? fail("logo width");
+	source = source.replace(
+		all,
+		`let ${beside}=[${rows},"",${version}];return[...${logo},${pad}(${width})].map((${row},${index})=>\`\${${row}}\${${pad}(`,
+	);
+}
+
+if (source === original) {
 	console.log("banner already says box");
-} else if (source.includes(OMP)) {
+} else {
 	const tmp = `${cli}.box-tmp`;
-	writeFileSync(tmp, source.replace(OMP, BOX), { mode: 0o755 });
+	writeFileSync(tmp, source, { mode: 0o755 });
 	renameSync(tmp, cli);
 	console.log("banner now says box");
-} else {
-	console.error(`wordmark not found in ${cli}: omp changed its banner, update this script`);
-	process.exit(1);
 }
