@@ -223,7 +223,7 @@ dreload() { direnv reload; }
 dstatus() { direnv status; }
 
 # AI sessions: open or reattach a herdr session whose panes run the tool.
-# From another device: ssh box -t zsh -ic ai
+# An SSH login opens `ai` by itself (bottom of this file).
 ai()       { HERDR_CONFIG_PATH="$HOME/.config/herdr/omp.toml" herdr --session omp; }
 aiclaude() { HERDR_CONFIG_PATH="$HOME/.config/herdr/claude.toml" herdr --session claude; }
 
@@ -388,3 +388,13 @@ omp() {
   mkdir -p "$HOME/.base"
   command omp --cwd "$HOME/.base" "$@"
 }
+
+# SSH from the phone lands straight in the omp herdr session. Only for an
+# interactive shell on a terminal (scp and `ssh box cmd` are untouched) and
+# never inside herdr itself, whose panes inherit SSH_CONNECTION. `ai` runs as
+# a normal command, so leaving herdr, or herdr failing, drops to this shell
+# instead of ending the login. To skip it: ssh box -t env NOAI=1 zsh
+if [[ -o interactive && -n $SSH_CONNECTION && -t 0 && -z $NOAI &&
+  -z $HERDR_PANE_ID$HERDR_TAB_ID$HERDR_WORKSPACE_ID ]]; then
+  ai
+fi
