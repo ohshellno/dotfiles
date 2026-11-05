@@ -222,10 +222,16 @@ dallow() { direnv allow; }
 dreload() { direnv reload; }
 dstatus() { direnv status; }
 
-# AI sessions: open or reattach a herdr session whose panes run the tool.
-# An SSH login opens `ai` by itself (bottom of this file).
+# AI sessions: open or reattach a herdr session. omp panes start as zsh;
+# claude panes run claude. An SSH login opens `ai` by itself (bottom of file).
 ai()       { HERDR_CONFIG_PATH="$HOME/.config/herdr/omp.toml" herdr --session omp; }
 aiclaude() { HERDR_CONFIG_PATH="$HOME/.config/herdr/claude.toml" herdr --session claude; }
+# Close every herdr session and drop omp's saved tabs, so the next `ai` or
+# SSH login starts fresh. Detached, so it survives the tab it kills.
+aifresh() {
+  setsid -f sh -c 'herdr session stop default; herdr session stop omp; herdr session delete omp' \
+    >/dev/null 2>&1 </dev/null
+}
 
 # CachyOS system. omp updates outside paru, and each update resets its banner.
 up() { paru -Syu "$@" && omp update && omp-box-banner; }
