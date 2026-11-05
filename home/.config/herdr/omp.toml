@@ -57,7 +57,6 @@ text = "#ffffff"
 yellow = "#f9e2af"
 
 [terminal]
-default_shell = "omp"
-# New panes and tabs start in ~/.base like the zsh `omp` function, not
-# wherever the last pane was (it once left omp sitting in /tmp).
-new_cwd = "~/.base"
+# New panes and tabs are plain zsh in home; type `omp` to start it in
+# ~/.base (zsh function). An SSH login still lands in this session.
+new_cwd = "~"
