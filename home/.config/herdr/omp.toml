@@ -32,6 +32,9 @@ enabled = false
 [ui]
 show_agent_labels_on_pane_borders = true
 agent_panel_sort = "spaces"
+# Off: on zeke the scrollbar kept popping in and out, stealing a column, so
+# omp's lines rewrapped and the screen shook.
+pane_scrollbars = false
 
 # Generated Sombra theme. Edit themes/sombra/tokens.nix.
 [theme]

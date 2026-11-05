@@ -57,7 +57,3 @@ bash:
     - { match: "*omp auth *", approval: prompt, reason: "exports logins" }
     - { match: "*.omp/agent/memories*", approval: prompt, reason: "memory database" }
     - { match: "*.omp/agent/sessions*", approval: prompt, reason: "sessions" }
-# Off: the busy/title updates omp sends make phone SSH apps (zeke) redraw
-# the whole screen, which shakes it while omp works.
-terminal:
-  programStatus: false
