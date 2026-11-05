@@ -1,0 +1,14 @@
+# Lets me chat with %i from Element: bot-bridge in ~/.local/bin.
+[Unit]
+Description=Matrix chat bridge for the %i bot
+After=tuwunel.service omp-auth-gateway.service
+Wants=tuwunel.service
+
+[Service]
+Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/bin:/usr/bin
+ExecStart=%h/.local/bin/bot-bridge %i
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

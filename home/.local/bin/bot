@@ -56,6 +56,10 @@ ready() {
 
 chat() { ready "$1"; exec sudo -n -u bots /usr/local/bin/bot-run "$1" chat; }
 
+# The bot's Matrix room gets a copy of each job and its answer, so my phone
+# shows the team working. A failed post never stops the job.
+feed() { matrix-post "$1" <<<"$2" >/dev/null 2>&1 || echo "bot: could not post to #$1" >&2; }
+
 [ $# -ge 1 ] || usage
 case $1 in
   -h | --help | help) usage ;;
@@ -63,7 +67,10 @@ case $1 in
   ask)
     [ $# -ge 3 ] || usage
     ready "$2"
-    printf '%s' "${*:3}" | run "$2" ask ;;
+    feed "$2" "Main asked: ${*:3}"
+    answer=$(printf '%s' "${*:3}" | run "$2" ask)
+    printf '%s\n' "$answer"
+    feed "$2" "$answer" ;;
   put)
     [ $# -ge 3 ] || usage
     for f in "${@:3}"; do run "$2" put "$(basename "$f")" <"$f"; done ;;

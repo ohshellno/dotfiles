@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# bot-bridge: chat with RAM or Index from Element. It waits for my messages
+# in the bot's Matrix room and answers there, as the bot.
+#   bot-bridge ram|index     (bot-bridge@ram and @index run it)
+# Only these two: a tutor and a news reader hold nothing of value, so a
+# stolen phone or Matrix login can only talk to them. Module and Cipher stay
+# SSH-only. Only messages from my own account count; the bot never sees a
+# Matrix token, and box posts its answer.
+set -euo pipefail
+
+hs=http://127.0.0.1:8008
+state=$HOME/.local/state/matrix
+case ${1:-} in
+  ram) name=ram label=RAM ;;
+  index) name=index label=Index ;;
+  *) sed -n '2,4s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac
+server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$HOME/.config/tuwunel/server.env")
+me="@ohshellno:$server"
+bot="@$name:$server"
+since_file=$state/$name.since
+
+# The token goes in a header read from a pipe, so it never shows in `ps`.
+call() {
+  curl -sS --fail-with-body --max-time 90 -X "$1" \
+    -H @<(printf 'Authorization: Bearer %s\n' "$(<"$state/$name.token")") \
+    -H 'Content-Type: application/json' "${@:3}" "$hs$2"
+}
+uri() { jq -rn --arg s "$1" '$s | @uri'; }
+
+room=$(call GET "/_matrix/client/v3/directory/room/$(uri "#$name:$server")" | jq -er .room_id)
+r=$(uri "$room")
+filter=$(jq -cn --arg r "$room" '{presence: {types: []}, account_data: {types: []},
+  room: {rooms: [$r], state: {types: []}, ephemeral: {types: []}, account_data: {types: []},
+    timeline: {limit: 20, types: ["m.room.message"]}}}')
+filter=$(uri "$filter")
+
+typing() {
+  call PUT "/_matrix/client/v3/rooms/$r/typing/$(uri "$bot")" --data-binary @- \
+    <<<"{\"typing\": $1, \"timeout\": 300000}" >/dev/null || true
+}
+
+# The last 20 messages, oldest first, so the bot can pick up the thread.
+history() {
+  call GET "/_matrix/client/v3/rooms/$r/messages?dir=b&limit=20" |
+    jq -r --arg me "$me" --arg l "$label" '[.chunk[] | select(.type == "m.room.message")]
+      | reverse[] | "\(if .sender == $me then "ohshellno" else $l end): \(.content.body)"'
+}
+
+answer() {
+  typing true
+  local prompt reply
+  prompt="Chat with ohshellno in your Matrix room, from his phone. This is a chat, \
+not a scheduled run: don't write report or facts files. Recent messages, \
+oldest first:
+
+$(history)
+
+Answer his last message. Phone-sized, plain text, no markdown."
+  reply=$(sudo -n -u bots /usr/local/bin/bot-run "$name" ask <<<"$prompt" 2>/dev/null) ||
+    reply="I hit an error answering that. Try again, or ask Main."
+  typing false
+  matrix-post "$name" <<<"$reply"
+}
+
+# First start: skip what is already in the room, answer only new messages.
+if [ ! -s "$since_file" ]; then
+  call GET "/_matrix/client/v3/sync?timeout=0&filter=$filter" | jq -er .next_batch >"$since_file"
+fi
+
+while :; do
+  resp=$(call GET "/_matrix/client/v3/sync?timeout=30000&since=$(<"$since_file")&filter=$filter")
+  # My new messages, skipping edits.
+  mapfile -t mine < <(jq -c --arg room "$room" --arg me "$me" '.rooms.join[$room].timeline.events[]?
+    | select(.sender == $me and .content.msgtype == "m.text"
+      and (.content["m.relates_to"].rel_type // "") != "m.replace") | .event_id' <<<"$resp")
+  # A batch of messages gets one answer that sees them all.
+  [ ${#mine[@]} -eq 0 ] || answer
+  jq -er .next_batch <<<"$resp" >"$since_file"
+done
