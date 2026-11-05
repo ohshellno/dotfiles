@@ -37,6 +37,132 @@ snapper -c 0day set-config TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes \
   TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 \
   ALLOW_USERS="$user" SYNC_ACL=yes
 
+# Bots: AI helpers in podman containers, run as their own user, bots, so the
+# firewall below can wall them off without touching me, and a program that
+# breaks out of a container lands as bots, with nothing of mine. bots has no
+# password and no shell; I start containers only through bot-run, the one
+# command the sudo rule lets me run as bots. Its home holds the podman
+# storage; data/ holds each bot's workspace and chats, with hourly
+# snapshots like /home.
+if ! id bots &>/dev/null; then
+  useradd --system --user-group --create-home --home-dir /srv/bots \
+    --shell /usr/bin/nologin bots
+fi
+chmod 700 /srv/bots
+grep -q '^bots:' /etc/subuid || usermod --add-subuids 200000-265535 bots
+grep -q '^bots:' /etc/subgid || usermod --add-subgids 200000-265535 bots
+loginctl enable-linger bots # rootless podman needs bots' /run/user dir
+if [ ! -d /srv/bots/data ]; then
+  btrfs subvolume create /srv/bots/data
+  chown bots:bots /srv/bots/data
+fi
+[ -f /etc/snapper/configs/bots ] || snapper -c bots create-config /srv/bots/data
+snapper -c bots set-config TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes \
+  TIMELINE_LIMIT_HOURLY=5 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=0 \
+  TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 \
+  ALLOW_USERS="$user" SYNC_ACL=yes
+cat >/usr/local/bin/bot-run <<'EOF'
+#!/bin/bash
+# bot-run: the only door into the bot containers. It runs as the bots user
+# (sudo -u bots, allowed by /etc/sudoers.d/bots); `bot` in ~/.local/bin is
+# the front end. Root owns this file, so neither I nor a bot can change
+# what it does. Written by ~/.dotfiles/harden.sh; edit it there.
+set -euo pipefail
+umask 077
+[ "$(id -un)" = bots ] || { echo "bot-run: run me as bots" >&2; exit 1; }
+name=${1:-}
+cmd=${2:-}
+[[ $name =~ ^[a-z][a-z0-9-]{0,30}$ ]] || { echo "bot-run: bad bot name" >&2; exit 2; }
+shift 2 || { echo "usage: bot-run <name> <command> [args]" >&2; exit 2; }
+
+export HOME=/srv/bots XDG_RUNTIME_DIR=/run/user/$(id -u)
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+cd /
+data=/srv/bots/data/$name
+image=localhost/bot-$name
+key=$data/gateway-key
+mkdir -p "$data/work" "$data/omp"
+
+# A path inside the bot's workspace: nothing absolute, no way up.
+work_path() {
+  [[ -n $1 && $1 != /* && /$1/ != */../* ]] || { echo "bot-run: bad file name" >&2; exit 2; }
+  printf '%s\n' "$data/work/$1"
+}
+
+# Every run is a fresh container; only work/ and the chats (omp/) carry over.
+# Network: the internet through pasta, box's loopback seen as 169.254.1.3
+# for the AI gateway, DNS through box's resolver. The bots firewall stops
+# everything else on box, the LAN and the tailnet.
+container() {
+  [ -s "$key" ] || { echo "bot-run: $name has no gateway key yet" >&2; exit 1; }
+  podman image exists "$image" || { echo "bot-run: $name is not built yet" >&2; exit 1; }
+  BOT_GATEWAY_TOKEN=$(<"$key")
+  export BOT_GATEWAY_TOKEN
+  # Podman's default seccomp filter plus the personality() call gdb makes
+  # to turn off ASLR, as in the kali container.
+  seccomp=$XDG_RUNTIME_DIR/bot-seccomp.json
+  jq '.syscalls += [{"names": ["personality"], "action": "SCMP_ACT_ALLOW",
+    "args": [{"index": 0, "value": 262144, "op": "SCMP_CMP_EQ"}]}]' \
+    /usr/share/containers/seccomp.json >"$seccomp"
+  exec podman run --rm "$tty" --name "bot-$name-$$" --hostname "$name" --no-hosts \
+    --network pasta:--map-host-loopback,169.254.1.3 --dns 169.254.1.1 --dns-search . \
+    --userns keep-id:uid=1000,gid=1000 --cap-drop all --security-opt no-new-privileges \
+    --security-opt "seccomp=$seccomp" --memory 4g --pids-limit 1024 \
+    --env BOT_GATEWAY_TOKEN \
+    --mount "type=bind,src=$data/work,dst=/home/bun/work" \
+    --mount "type=bind,src=$data/omp,dst=/home/bun/.omp" \
+    "$image" "$@"
+}
+
+case $cmd in
+  chat) tty=-it; container omp ;;
+  ask) # the question on stdin, the answer on stdout
+    prompt=$(cat)
+    [ -n "$prompt" ] || { echo "bot-run: empty question" >&2; exit 2; }
+    tty=-i; container omp -p "$prompt" </dev/null ;;
+  build) # the bot's folder as a tar on stdin
+    [[ ${1:-} =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "bot-run: build needs the omp version" >&2; exit 2; }
+    ctx=$(mktemp -d "$XDG_RUNTIME_DIR/bot-build.XXXXXX")
+    trap 'rm -rf "$ctx"' EXIT
+    tar -x --no-same-owner -C "$ctx" -f -
+    podman build --pull=newer --build-arg "OMP_VERSION=$1" -t "$image" "$ctx" ;;
+  built) podman image exists "$image" ;;
+  set-key) # the gateway key on stdin
+    head -c 256 | tr -cd 'A-Za-z0-9_-' >"$key.new"
+    [ "$(wc -c <"$key.new")" -ge 32 ] || { rm -f "$key.new"; echo "bot-run: key too short" >&2; exit 2; }
+    mv "$key.new" "$key" ;;
+  has-key) [ -s "$key" ] ;;
+  put) f=$(work_path "${1:-}"); mkdir -p "$(dirname "$f")"; cat >"$f" ;;
+  get) f=$(work_path "${1:-}"); [ -f "$f" ] || { echo "bot-run: no such file" >&2; exit 1; }; cat "$f" ;;
+  ls) cd "$data/work" && find . -mindepth 1 -printf '%P\n' | sort ;;
+  log) # read-only: list the bot's chats, or print chat N
+    mapfile -t chats < <(find "$data/omp/agent/sessions" -name '*.jsonl' -printf '%T@ %p\n' 2>/dev/null |
+      sort -rn | cut -d' ' -f2-)
+    [ ${#chats[@]} -gt 0 ] || { echo "$name has no chats yet"; exit 0; }
+    if [ -z "${1:-}" ]; then
+      for i in "${!chats[@]}"; do
+        printf '%3d  %s  %s\n' $((i + 1)) "$(date -r "${chats[i]}" '+%F %R')" \
+          "$(head -1 "${chats[i]}" | jq -r '.title // "(untitled)"')"
+      done
+      exit 0
+    fi
+    [[ $1 =~ ^[0-9]+$ ]] && (($1 >= 1 && $1 <= ${#chats[@]})) ||
+      { echo "bot-run: pick a chat from 1 to ${#chats[@]}" >&2; exit 2; }
+    jq -r 'select(.message.role == "user" or .message.role == "assistant")
+      | "\n## \(.message.role)\n" + ([.message.content
+      | if type == "string" then . else .[]? | select(.type == "text") | .text end] | join("\n"))' \
+      "${chats[$1 - 1]}" ;;
+  *) echo "bot-run: unknown command $cmd" >&2; exit 2 ;;
+esac
+EOF
+chmod 755 /usr/local/bin/bot-run
+cat >/etc/sudoers.d/bots <<EOF
+# I may run bot-run as bots without a password, and nothing else as bots.
+$user ALL=(bots) NOPASSWD: /usr/local/bin/bot-run
+EOF
+chmod 440 /etc/sudoers.d/bots
+visudo -cf /etc/sudoers.d/bots
+
 # Nothing should listen on the network unasked. KDE Connect is unused;
 # avahi (mDNS) has no printer to find. Masked, because D-Bus would
 # otherwise start avahi again on demand.
@@ -84,13 +210,56 @@ done
 
 # Firewall: everything inbound is refused except SSH over Tailscale (the
 # phone's `ssh box`). This block is the whole rule set: reset wipes rules
-# added by hand, so add any new ones here.
+# added by hand, so add any new ones here (the bots table below is apart).
 ufw --force reset >/dev/null
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow in on tailscale0 to any port 22 proto tcp comment 'ssh from tailnet'
 ufw logging low
 ufw --force enable
+
+# The bots user gets the internet and nothing closer: not box's own
+# services (only the AI gateway on 4000 and DNS), not the LAN, not the
+# tailnet. Rootless podman's network (pasta) runs as bots, so matching the
+# user covers everything the bot containers send. Packets without a socket
+# (kernel replies) never match skuid, so box's own traffic is untouched.
+# A separate nftables table, so the ufw reset above leaves it alone; the
+# unit loads it again at boot.
+cat >/etc/bots-firewall.nft <<'EOF'
+table inet bots
+delete table inet bots
+table inet bots {
+  chain output {
+    type filter hook output priority 0; policy accept;
+    meta skuid "bots" jump bots
+  }
+  chain bots {
+    ip daddr 127.0.0.1 tcp dport 4000 accept
+    ip daddr 127.0.0.53 meta l4proto { tcp, udp } th dport 53 accept
+    fib daddr type local counter reject
+    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 } counter reject
+    ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } counter reject
+  }
+}
+EOF
+cat >/etc/systemd/system/bots-firewall.service <<'EOF'
+[Unit]
+Description=Firewall for the bots user (internet only)
+Wants=network-pre.target
+Before=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /etc/bots-firewall.nft
+ExecStop=/usr/bin/nft delete table inet bots
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable bots-firewall.service
+systemctl restart bots-firewall.service
 
 # sshd is not enabled, but if it ever runs: keys only, no root, only you.
 # Read before the distribution's 99-archlinux.conf, and the first value wins.
@@ -190,6 +359,10 @@ echo "== dns"
 resolvectl status --no-pager | grep -E 'Global|Link|Protocols|DNS Server' || true
 echo "== snapshots"
 snapper list-configs
+echo "== bots"
+id bots
+systemctl is-active bots-firewall.service
+nft list chain inet bots bots
 echo "== lid and battery"
 busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
   org.freedesktop.login1.Manager HandleLidSwitch

@@ -1,0 +1,12 @@
+# Holds omp's logins (agent.db) for the auth gateway, on loopback only.
+# The bots never talk to it; only omp-auth-gateway does.
+[Unit]
+Description=omp auth broker (credential vault for the bot gateway)
+
+[Service]
+Environment=PATH=%h/.bun/bin:/usr/bin
+ExecStart=%h/.bun/bin/omp auth-broker serve --bind=127.0.0.1:8765
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

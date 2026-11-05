@@ -1,0 +1,19 @@
+# The bots' only way to the AI: they send requests here with their own
+# limited token and never see a real login. Each token is held to the
+# models listed for it in the clients file, which `bot` writes. The bots
+# firewall (harden.sh) lets the bots user reach this port and nothing else
+# on box.
+[Unit]
+Description=omp auth gateway for the bots
+Requires=omp-auth-broker.service
+After=omp-auth-broker.service
+
+[Service]
+Environment=PATH=%h/.bun/bin:/usr/bin
+Environment=OMP_AUTH_BROKER_URL=http://127.0.0.1:8765
+ExecStartPre=/bin/sh -c 'f=%h/.local/state/bots/gateway-clients.json; [ -f "$f" ] || { mkdir -p "$${f%%/*}"; echo "{}" >"$f"; }'
+ExecStart=%h/.bun/bin/omp auth-gateway serve --bind=127.0.0.1:4000 --clients=%h/.local/state/bots/gateway-clients.json
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

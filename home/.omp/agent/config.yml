@@ -24,3 +24,36 @@ mnemopi:
   scoping: global
 autolearn:
   enabled: true
+# Speed bumps around secrets: yolo stays on, but touching these always asks.
+# Not containment (eval and clever commands get around them); the bots
+# user and its firewall are the wall for the bots.
+tools:
+  restrictedFolders:
+    - ~/.ssh
+    - ~/.config/gh
+    - ~/.config/tailscale
+    - ~/.local/share/keyrings
+    - ~/.claude
+    - ~/.claude.json
+    - ~/.omp/agent/agent.db
+    - ~/.omp/agent/history.db
+    - ~/.omp/agent/memories
+    - ~/.omp/agent/sessions
+    - ~/.omp/auth-broker.token
+    - ~/.omp/auth-gateway.token
+bash:
+  patterns:
+    - { match: "*.ssh*", approval: prompt, reason: "SSH keys" }
+    - { match: "*.config/gh*", approval: prompt, reason: "GitHub token" }
+    - { match: "*gh auth token*", approval: prompt, reason: "GitHub token" }
+    - { match: "*.config/tailscale*", approval: prompt, reason: "Tailscale identity" }
+    - { match: "*keyrings*", approval: prompt, reason: "keyring secrets" }
+    - { match: "*secret-tool*", approval: prompt, reason: "keyring secrets" }
+    - { match: "*.claude*", approval: prompt, reason: "Claude login" }
+    - { match: "*agent.db*", approval: prompt, reason: "omp logins" }
+    - { match: "*history.db*", approval: prompt, reason: "omp history" }
+    - { match: "*.token*", approval: prompt, reason: "auth tokens" }
+    - { match: "*omp token*", approval: prompt, reason: "prints a login token" }
+    - { match: "*omp auth *", approval: prompt, reason: "exports logins" }
+    - { match: "*.omp/agent/memories*", approval: prompt, reason: "memory database" }
+    - { match: "*.omp/agent/sessions*", approval: prompt, reason: "sessions" }

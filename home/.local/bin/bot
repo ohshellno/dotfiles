@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# bot: the AI helpers that live in containers as the bots user.
+#   bot <name>             chat with it in a new herdr tab (here, outside herdr)
+#   bot chat <name>        chat with it in this terminal
+#   bot ask <name> "..."   one question, answer printed (how omp hands it jobs)
+#   bot put <name> file…   copy files into its workspace
+#   bot get <name> file    copy a file from its workspace to here
+#   bot ls <name>          list its workspace
+#   bot log <name> [n]     read its chats: list them, or print chat n
+#   bot build <name>       rebuild its container from ~/.config/bots/<name>
+#   bot key <name>         new gateway key (after changing its models)
+#   bot new <name>         start a new bot from the template
+# A bot is a folder in ~/.config/bots: Containerfile (its tools), config.yml
+# (its models), AGENTS.md (its rules). harden.sh sets up the bots user.
+set -euo pipefail
+
+conf=$HOME/.config/bots
+repo=$HOME/.dotfiles/home/.config/bots
+clients=$HOME/.local/state/bots/gateway-clients.json
+
+usage() { sed -n '2,12s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+run() { sudo -n -u bots /usr/local/bin/bot-run "$@"; }
+
+build() {
+  local ver
+  ver=$(omp --version)
+  tar -C "$conf/$1" -ch . | run "$1" build "${ver#omp/}"
+}
+
+# A fresh random key for the bot, and its gateway entry: the key's hash and
+# the models under modelRoles in its config.yml, nothing else.
+key() {
+  local k models
+  models=$(sed -n '/^modelRoles:/,/^[^ ]/s/^ \+[a-z]\+: *\([^ ]\+\) *$/\1/p' "$conf/$1/config.yml" |
+    sort -u | jq -R . | jq -cs .)
+  [ "$models" != "[]" ] || { echo "bot: no modelRoles in $conf/$1/config.yml" >&2; exit 1; }
+  k=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
+  printf %s "$k" | run "$1" set-key
+  mkdir -p "${clients%/*}"
+  [ -f "$clients" ] || echo '{}' >"$clients"
+  jq --arg n "$1" --arg h "$(printf %s "$k" | sha256sum | cut -d' ' -f1)" --argjson m "$models" \
+    '.[$n] = {tokenSha256: $h, models: $m}' "$clients" >"$clients.new"
+  chmod 600 "$clients.new"
+  mv "$clients.new" "$clients"
+  echo "bot: new key for $1; the gateway picks it up within 10 seconds" >&2
+  sleep 11
+}
+
+# The bot exists, is built and has a key.
+ready() {
+  [ -f "$conf/$1/Containerfile" ] || { echo "bot: no bot named $1 in $conf" >&2; exit 1; }
+  [ -x /usr/local/bin/bot-run ] || { echo "bot: run ~/.dotfiles/harden.sh first" >&2; exit 1; }
+  run "$1" built || build "$1"
+  run "$1" has-key || key "$1"
+}
+
+chat() { ready "$1"; exec sudo -n -u bots /usr/local/bin/bot-run "$1" chat; }
+
+[ $# -ge 1 ] || usage
+case $1 in
+  -h | --help | help) usage ;;
+  chat) [ $# -eq 2 ] || usage; chat "$2" ;;
+  ask)
+    [ $# -ge 3 ] || usage
+    ready "$2"
+    printf '%s' "${*:3}" | run "$2" ask ;;
+  put)
+    [ $# -ge 3 ] || usage
+    for f in "${@:3}"; do run "$2" put "$(basename "$f")" <"$f"; done ;;
+  get)
+    [ $# -eq 3 ] || usage
+    out=$(basename "$3")
+    [ ! -e "$out" ] || { echo "bot: $out is already here; not overwriting" >&2; exit 1; }
+    run "$2" get "$3" >"$out.part" && mv "$out.part" "$out" || { rm -f "$out.part"; exit 1; } ;;
+  ls) [ $# -eq 2 ] || usage; run "$2" ls ;;
+  log) [ $# -ge 2 ] || usage; run "$2" log ${3:+"$3"} ;;
+  build) [ $# -eq 2 ] || usage; build "$2" ;;
+  key) [ $# -eq 2 ] || usage; key "$2" ;;
+  new)
+    [ $# -eq 2 ] || usage
+    [[ $2 =~ ^[a-z][a-z0-9-]{0,30}$ && $2 != template ]] || { echo "bot: names are lowercase letters, digits and -" >&2; exit 2; }
+    [ ! -e "$repo/$2" ] || { echo "bot: $2 already exists" >&2; exit 1; }
+    cp -r "$repo/template" "$repo/$2"
+    stow --dir="$HOME/.dotfiles" --no-folding --restow --target="$HOME" home
+    echo "bot: made $conf/$2. Give it its job in AGENTS.md and its tools in the Containerfile, then: bot $2" ;;
+  *)
+    [ $# -eq 1 ] || usage
+    if [ -n "${HERDR_PANE_ID:-}" ]; then
+      ready "$1"
+      pane=$(herdr tab create --label "$1" --focus | jq -r '.result.root_pane.pane_id')
+      herdr pane run "$pane" "bot chat $1"
+    else
+      chat "$1"
+    fi ;;
+esac
