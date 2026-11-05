@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# matrix-setup: set up the Matrix server for the bots' reports. Safe to
+# rerun: it only adds what is missing.
+#  - names the server after box's tailnet name (fixed forever after)
+#  - makes the users: ohshellno (admin, password printed once) and one per bot
+#  - logs each bot in and keeps its token in ~/.local/state/matrix
+#  - makes rooms #main #module #cipher #index #ram, each bot in its own,
+#    ohshellno invited to all
+# The rooms are not encrypted: the server is only reachable from box and
+# the tailnet, and matrix-post stays a plain curl call.
+set -euo pipefail
+
+bots=(main module cipher index ram)
+hs=http://127.0.0.1:8008
+conf=$HOME/.config/tuwunel
+data=$HOME/.local/share/tuwunel
+state=$HOME/.local/state/matrix
+env=$conf/server.env
+unit=$HOME/.config/containers/systemd/tuwunel.container
+
+die() { echo "matrix-setup: $*" >&2; exit 1; }
+
+# The token goes in a header read from a pipe, so it never shows in `ps`.
+#   call <user|-> <method> <path> [json]
+call() {
+  local tok=
+  [ "$1" = - ] || tok=$(<"$state/$1.token")
+  curl -sS --fail-with-body --max-time 30 -X "$2" \
+    -H @<([ -z "$tok" ] || printf 'Authorization: Bearer %s\n' "$tok") \
+    -H 'Content-Type: application/json' ${4:+--data-binary @-} "$hs$3" <<<"${4:-}"
+}
+
+up() {
+  local tries=60
+  until curl -sf --max-time 2 "$hs/_matrix/client/versions" >/dev/null; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || die "server did not come up; see journalctl --user -u tuwunel"
+    sleep 1
+  done
+}
+
+exists() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+    "$hs/_matrix/client/v3/profile/@$1:$server")" = 200 ]
+}
+
+# Letters and digits only: a leading "-" would read as an admin command flag.
+pw() { head -c 24 /dev/urandom | base64 | tr -d '+/='; }
+uri() { jq -rn --arg s "$1" '$s | @uri'; }
+
+[ -f "$unit" ] || die "no $unit; stow the dotfiles first"
+mkdir -p "$data"
+install -d -m 700 "$state"
+
+# The server name is part of every user and room ID and can never change.
+# Taken once from Tailscale; a database without it means something is off.
+if [ ! -f "$env" ]; then
+  [ -z "$(ls -A "$data")" ] || die "$data has a database but $env is gone; put it back"
+  server=$(tailscale status --json | jq -r '.Self.DNSName // empty')
+  server=${server%.}
+  [ -n "$server" ] || die "Tailscale is not up, so box has no tailnet name"
+  printf 'TUWUNEL_SERVER_NAME=%s\nTUWUNEL_WELL_KNOWN__CLIENT=https://%s\n' \
+    "$server" "$server" >"$env"
+fi
+server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$env")
+me=@ohshellno:$server
+
+image=$(sed -n 's/^Image=//p' "$unit")
+# Pull now: a first start that has to pull can outlast systemd's timeout.
+podman image exists "$image" || podman pull "$image"
+systemctl --user daemon-reload
+systemctl --user start tuwunel
+up
+
+# Users, through the server's own admin commands: sign-ups are off. They
+# only run at startup with the server stopped (the database is locked
+# while it runs), so collect them, then do one run that ends in shutdown.
+cmds=()
+ohshellno_pw=
+declare -A bot_pw=()
+if ! exists ohshellno; then
+  ohshellno_pw=$(pw)
+  # First user made, so it becomes the server admin.
+  cmds+=("users create-user ohshellno $ohshellno_pw")
+fi
+for b in "${bots[@]}"; do
+  [ -f "$state/$b.token" ] && call "$b" GET /_matrix/client/v3/account/whoami >/dev/null 2>&1 && continue
+  bot_pw[$b]=$(pw)
+  if exists "$b"; then
+    cmds+=("users reset-password $b ${bot_pw[$b]}")
+  else
+    cmds+=("users create-user $b ${bot_pw[$b]}")
+  fi
+done
+if [ ${#cmds[@]} -gt 0 ]; then
+  cmds+=("server shutdown")
+  # Passwords go in through an env file (mode 600), not the command line.
+  run=$(mktemp "$state/run.XXXXXX")
+  trap 'rm -f "$run"' EXIT
+  printf 'TUWUNEL_ADMIN_EXECUTE=%s\n' "$(printf '%s\n' "${cmds[@]}" | jq -Rsc 'split("\n")[:-1]')" >"$run"
+  systemctl --user stop tuwunel
+  log=$(podman run --rm --name tuwunel-setup --cap-drop all --read-only \
+    --security-opt no-new-privileges \
+    -v "$data:/var/lib/tuwunel" -v "$conf/tuwunel.toml:/etc/tuwunel.toml:ro" \
+    -e TUWUNEL_CONFIG=/etc/tuwunel.toml --env-file "$env" --env-file "$run" \
+    "$image" 2>&1) || { echo "$log" >&2; die "admin commands failed"; }
+  rm -f "$run"
+  systemctl --user start tuwunel
+  up
+fi
+
+# Each bot's token. The fixed device ID means a rerun replaces the old
+# login instead of piling up new ones.
+for b in "${!bot_pw[@]}"; do
+  login=$(jq -n --arg u "$b" --arg p "${bot_pw[$b]}" '{type: "m.login.password",
+    identifier: {type: "m.id.user", user: $u}, password: $p,
+    device_id: "matrix-post", initial_device_display_name: "matrix-post on box"}')
+  tok=$(call - POST /_matrix/client/v3/login "$login" | jq -er .access_token)
+  (umask 077 && printf '%s' "$tok" >"$state/$b.token")
+done
+
+for b in "${bots[@]}"; do
+  alias=$(uri "#$b:$server")
+  if room=$(call "$b" GET "/_matrix/client/v3/directory/room/$alias" 2>/dev/null | jq -er .room_id); then
+    call "$b" POST "/_matrix/client/v3/join/$alias" '{}' >/dev/null
+  else
+    new=$(jq -n --arg b "$b" --arg me "$me" '{preset: "private_chat",
+      room_alias_name: $b, name: $b, topic: "Reports from \($b)", invite: [$me]}')
+    room=$(call "$b" POST /_matrix/client/v3/createRoom "$new" | jq -er .room_id)
+  fi
+  rid=$(uri "$room")
+  member=$(call "$b" GET "/_matrix/client/v3/rooms/$rid/state/m.room.member/$(uri "$me")" 2>/dev/null |
+    jq -r .membership) || member=
+  case $member in join | invite) ;; *)
+    call "$b" POST "/_matrix/client/v3/rooms/$rid/invite" "$(jq -n --arg u "$me" '{user_id: $u}')" >/dev/null
+    ;;
+  esac
+done
+
+echo "matrix-setup: server $server ready, rooms: ${bots[*]}"
+if [ -n "$ohshellno_pw" ]; then
+  echo "Your login (shown once, change it in Element): user $me, password $ohshellno_pw"
+fi
+
+# The phone reaches the server through tailscale serve (HTTPS, tailnet
+# only). Setting it needs root once; it stays across reboots.
+if ! tailscale serve status --json |
+  jq -e --arg h "$server:443" '.Web[$h].Handlers["/"].Proxy == "http://127.0.0.1:8008"' >/dev/null; then
+  echo "For the phone, run once: sudo tailscale serve --bg --https=443 http://127.0.0.1:8008"
+fi

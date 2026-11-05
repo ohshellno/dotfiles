@@ -1,0 +1,30 @@
+# Tuwunel, the Matrix server for the bots' reports, rootless as ohshellno.
+# Starts with the login session. Set up once with `matrix-setup`.
+[Unit]
+Description=Tuwunel Matrix server (bot reports)
+
+[Container]
+ContainerName=tuwunel
+# Pinned: an upgrade can migrate the database, so it is a choice, not a
+# surprise. Releases: https://github.com/matrix-construct/tuwunel/releases
+Image=docker.io/jevolk/tuwunel:v1.9.4
+# Only box itself can reach it; the phone comes in through tailscale serve.
+PublishPort=127.0.0.1:8008:8008
+Volume=%h/.local/share/tuwunel:/var/lib/tuwunel
+Volume=%h/.config/tuwunel/tuwunel.toml:/etc/tuwunel.toml:ro
+Environment=TUWUNEL_CONFIG=/etc/tuwunel.toml
+# The server name, written by matrix-setup.
+EnvironmentFile=%h/.config/tuwunel/server.env
+# It needs no privileges and writes only its database.
+DropCapability=ALL
+NoNewPrivileges=true
+ReadOnly=true
+# A database migration after an upgrade must not be killed half way.
+StopTimeout=1800
+
+[Service]
+TimeoutStopSec=1830
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

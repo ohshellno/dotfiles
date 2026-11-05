@@ -1,0 +1,14 @@
+# omp settings inside RAM's container. `bot` grants the gateway key exactly
+# the models under modelRoles, so changing a model here needs `bot key ram`.
+setupVersion: 2
+modelRoles:
+  default: anthropic/claude-sonnet-5-5
+  smol: anthropic/claude-haiku-5-5
+personality: friendly
+symbolPreset: nerd
+dev:
+  autoqaConsent: denied
+memory:
+  backend: off
+autolearn:
+  enabled: false

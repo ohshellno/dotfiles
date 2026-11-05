@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# matrix-post: post a report to a bot's Matrix room, as that bot.
+#   matrix-post <name> [file]   text from the file, or stdin without one
+# <name> is main, module, cipher, index or ram; the room is #<name>.
+# Runs on box, never in a container: the bots never hold Matrix tokens.
+# matrix-setup made the tokens.
+set -euo pipefail
+
+hs=http://127.0.0.1:8008
+state=$HOME/.local/state/matrix
+
+usage() { sed -n '2,4s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+die() { echo "matrix-post: $*" >&2; exit 1; }
+
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+case $1 in main | module | cipher | index | ram) ;; *) usage ;; esac
+name=$1
+[ -r "$state/$name.token" ] || die "no token for $name; run matrix-setup"
+server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$HOME/.config/tuwunel/server.env")
+[ -n "$server" ] || die "no server name; run matrix-setup"
+
+# The token goes in a header read from a pipe, so it never shows in `ps`.
+call() {
+  curl -sS --fail-with-body --max-time 30 -X "$1" \
+    -H @<(printf 'Authorization: Bearer %s\n' "$(<"$state/$name.token")") \
+    -H 'Content-Type: application/json' "${@:3}" "$hs$2"
+}
+
+# Plain text as m.text: Element mutes m.notice by default, and a report
+# should reach the phone.
+payload=$(jq -Rs '{msgtype: "m.text", body: .}' "${2:-/dev/stdin}")
+[ "$(jq '.body | length' <<<"$payload")" -gt 0 ] || die "nothing to post"
+
+alias=$(jq -rn --arg a "#$name:$server" '$a | @uri')
+room=$(call GET "/_matrix/client/v3/directory/room/$alias" | jq -er .room_id) ||
+  die "no room #$name; run matrix-setup"
+room=$(jq -rn --arg r "$room" '$r | @uri')
+txn=$(date +%s%N)-$$
+out=$(call PUT "/_matrix/client/v3/rooms/$room/send/m.room.message/$txn" \
+  --data-binary @- <<<"$payload") || die "post failed: $out"

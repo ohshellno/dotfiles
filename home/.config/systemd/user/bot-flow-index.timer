@@ -1,0 +1,11 @@
+# Persistent: a run missed while box slept happens when it wakes.
+[Unit]
+Description=Index's news check, daily (Sundays the weekly roundup)
+
+[Timer]
+OnCalendar=*-*-* 07:00
+Persistent=true
+Unit=bot-flow@index.service
+
+[Install]
+WantedBy=timers.target

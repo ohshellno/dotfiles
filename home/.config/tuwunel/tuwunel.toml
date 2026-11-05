@@ -1,0 +1,30 @@
+# Tuwunel, the Matrix server the bots' reports land in. Runs in podman
+# (~/.config/containers/systemd/tuwunel.container), reached from box on
+# 127.0.0.1:8008 and from the phone through `tailscale serve`.
+# The server name (box's tailnet name) is not here: matrix-setup derives it
+# once and writes it to ~/.config/tuwunel/server.env, because it can never
+# change after the first start.
+
+[global]
+database_path = "/var/lib/tuwunel"
+
+# Inside the container it has to listen on all addresses; podman publishes
+# the port on box's 127.0.0.1 only.
+address = ["0.0.0.0"]
+port = 8008
+
+# A private server: no sign-ups (matrix-setup makes the accounts), no
+# talking to other Matrix servers. Both federation settings must be off
+# before the first start, since rooms keep the setting they were made with.
+allow_registration = false
+allow_federation = false
+federate_created_rooms = false
+federate_admin_room = false
+trusted_servers = []
+
+# No emoji tacked onto new users' names.
+new_user_displayname_suffix = ""
+
+# Small caches: a handful of users and rooms on a 16 GB laptop.
+db_cache_capacity_mb = 64
+cache_capacity_modifier = 0.25

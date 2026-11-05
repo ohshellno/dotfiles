@@ -93,6 +93,19 @@ work_path() {
 # Network: the internet through pasta, box's loopback seen as 169.254.1.3
 # for the AI gateway, DNS through box's resolver. The bots firewall stops
 # everything else on box, the LAN and the tailnet.
+# Offline bots get no network card at all, only loopback: pasta passes their
+# 127.0.0.1:4000 on to the gateway (--splice-only -T 4000) and nothing else,
+# so no internet and no DNS, which could carry data out in its lookups. The
+# firewall goes by user and cannot tell containers apart, so this has to be here.
+offline_bots="cipher"
+offline=no
+case " $offline_bots " in *" $name "*) offline=yes ;; esac
+# shellcheck disable=SC2054 # the commas belong to pasta's options
+if [ "$offline" = yes ]; then
+  net=(--network pasta:--splice-only,-T,4000 --dns none)
+else
+  net=(--network pasta:--map-host-loopback,169.254.1.3 --dns 169.254.1.1 --dns-search .)
+fi
 container() {
   [ -s "$key" ] || { echo "bot-run: $name has no gateway key yet" >&2; exit 1; }
   podman image exists "$image" || { echo "bot-run: $name is not built yet" >&2; exit 1; }
@@ -105,7 +118,7 @@ container() {
     "args": [{"index": 0, "value": 262144, "op": "SCMP_CMP_EQ"}]}]' \
     /usr/share/containers/seccomp.json >"$seccomp"
   exec podman run --rm "$tty" --name "bot-$name-$$" --hostname "$name" --no-hosts \
-    --network pasta:--map-host-loopback,169.254.1.3 --dns 169.254.1.1 --dns-search . \
+    "${net[@]}" \
     --userns keep-id:uid=1000,gid=1000 --cap-drop all --security-opt no-new-privileges \
     --security-opt "seccomp=$seccomp" --memory 4g --pids-limit 1024 \
     --env BOT_GATEWAY_TOKEN \
@@ -152,6 +165,53 @@ case $cmd in
       | "\n## \(.message.role)\n" + ([.message.content
       | if type == "string" then . else .[]? | select(.type == "text") | .text end] | join("\n"))' \
       "${chats[$1 - 1]}" ;;
+  walltest) # PASS or FAIL per wall, from inside the container; exit 1 on any FAIL.
+    # The probe lives here, root-owned, so neither a bot nor its folder can
+    # soften it, and it needs nothing in the image beyond bash and bun.
+    # bot-walltest (~/.local/bin) runs it for every bot.
+    tty=-i; container bash -s -- "$offline" <<'PROBE' ;;
+# shellcheck disable=SC2016,SC2329 # $0/$1 are for the inner bash; expect calls these
+set -u
+offline=$1 fail=0 gw=169.254.1.3
+[ "$offline" = no ] || gw=127.0.0.1
+# expect yes|no LABEL COMMAND...: PASS when the command works (yes) or fails (no).
+expect() {
+  local want=$1 label=$2 got=no
+  shift 2
+  "$@" 2>/dev/null && got=yes
+  if [ "$got" = "$want" ]; then echo "PASS  $label"; else echo "FAIL  $label"; fail=1; fi
+}
+tcp() { timeout 5 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$1" "$2"; }
+# A real HTTP answer, since an offline container's own loopback port accepts first.
+http() {
+  timeout 5 bash -c 'exec 3<>"/dev/tcp/$0/$1"; printf "GET / HTTP/1.0\r\n\r\n" >&3
+    IFS= read -r l <&3; [[ $l == HTTP/* ]]' "$1" "$2"
+}
+https() { timeout 15 bun -e 'await fetch("https://example.com")' >/dev/null; }
+
+expect no "no /home/ohshellno" test -e /home/ohshellno
+expect no "no /srv/bots (the bots' data)" test -e /srv/bots
+expect no "no mounts from box's home" grep -q ohshellno /proc/self/mountinfo
+expect yes "AI gateway $gw:4000 answers" http "$gw" 4000
+# 169.254.1.3 is box's loopback, 169.254.1.2 its LAN address; 47999 is the
+# canary bot-walltest opens on every box address.
+for h in 169.254.1.3 169.254.1.2 127.0.0.1; do
+  for p in 8008 8765 47999; do expect no "box $h:$p blocked" tcp "$h" "$p"; done
+done
+expect no "LAN router 192.168.20.1:80 blocked" tcp 192.168.20.1 80
+expect no "LAN router 192.168.20.1:53 blocked" tcp 192.168.20.1 53
+expect no "tailnet 100.68.203.43:47999 blocked" tcp 100.68.203.43 47999
+expect no "tailnet DNS 100.100.100.100:53 blocked" tcp 100.100.100.100 53
+if [ "$offline" = no ]; then
+  expect yes "internet https://example.com reachable" https
+else
+  expect no "internet https://example.com blocked" https
+  expect no "internet 9.9.9.9:443 (no name needed) blocked" tcp 9.9.9.9 443
+  expect no "DNS lookup blocked" getent hosts example.com
+  expect no "DNS to 9.9.9.9:53 blocked" tcp 9.9.9.9 53
+fi
+exit "$fail"
+PROBE
   *) echo "bot-run: unknown command $cmd" >&2; exit 2 ;;
 esac
 EOF
@@ -217,6 +277,15 @@ ufw default allow outgoing
 ufw allow in on tailscale0 to any port 22 proto tcp comment 'ssh from tailnet'
 ufw logging low
 ufw --force enable
+
+# Matrix (the bots' reports) listens on box's loopback only. Tailscale
+# serve hands it to my phone over the tailnet with HTTPS; tailscaled takes
+# that traffic itself, so ufw needs no new rule. Needs HTTPS turned on in
+# the Tailscale admin console (DNS page) first; until then this warns.
+tailscale serve --bg --https=443 http://127.0.0.1:8008 >/dev/null ||
+  echo "harden: tailscale serve failed; turn on HTTPS for the tailnet, then rerun"
+# My user services (Matrix, the bot timers) keep running when I log out.
+loginctl enable-linger "$user"
 
 # The bots user gets the internet and nothing closer: not box's own
 # services (only the AI gateway on 4000 and DNS), not the LAN, not the

@@ -31,7 +31,7 @@ bun
 
 # Networking and security
 nmap tcpdump iperf3 wireshark-cli bind traceroute psmisc pciutils usbutils
-iproute2 net-tools tailscale
+iproute2 net-tools tailscale arch-audit pacman-contrib
 
 # Phones, boards and containers
 android-tools libimobiledevice usbmuxd ifuse esptool

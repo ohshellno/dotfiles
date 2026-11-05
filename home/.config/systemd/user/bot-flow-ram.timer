@@ -1,0 +1,11 @@
+# Persistent: a run missed while box slept happens when it wakes.
+[Unit]
+Description=RAM's weekly level note
+
+[Timer]
+OnCalendar=Sun 18:00
+Persistent=true
+Unit=bot-flow@ram.service
+
+[Install]
+WantedBy=timers.target

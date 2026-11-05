@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# box-facts: box's daily facts for Cipher, as plain text. Read-only, no AI,
+# runs as me: Cipher has no internet and gets box only through this.
+#   box-facts [package…]   also print the installed versions of these
+# (the packages Index flagged, so Cipher can tell whether box is behind).
+set -euo pipefail
+
+home_ssid=SpectrumSetup-H0 # the home network: only there is the LAN scanned
+state=$HOME/.local/state/box-facts
+known=$state/known-devices
+
+section() { printf '\n== %s\n' "$1"; }
+
+echo "box facts, $(date '+%F %R %Z')"
+
+# checkupdates syncs a copy of the package lists, so it needs no root; it
+# exits 2 when there is nothing to update.
+section "pending updates"
+rc=0
+out=$(checkupdates 2>&1) || rc=$?
+case $rc in
+  0) echo "$out" ;;
+  2) echo "none" ;;
+  *) echo "checkupdates failed: $out" ;;
+esac
+
+# -u: only bugs whose fix is already in the repos. Bugs with no fix yet
+# would show up every day with nothing for me to do, which is noise.
+section "arch-audit (known bugs with a fix ready to install)"
+out=$(arch-audit -u 2>&1) || out="arch-audit failed: $out"
+echo "${out:-none}"
+
+if [ $# -gt 0 ]; then
+  section "installed versions of packages Index flagged"
+  for p in "$@"; do pacman -Q "$p" 2>/dev/null || echo "$p not installed"; done
+fi
+
+# Kernel bugs are fixed by version, and the running kernel can lag the
+# installed one until a reboot; CachyOS's package is not named linux.
+section "running kernel"
+uname -r
+
+section "failed units"
+out=$({
+  systemctl --failed --no-legend --plain
+  systemctl --user --failed --no-legend --plain | sed 's/^/user: /'
+})
+echo "${out:-none}"
+
+section "listening TCP sockets"
+ss -Htln | awk '{print $4}' | sort -u
+
+section "DNS servers (expect Quad9 only, plus MagicDNS on tailscale0)"
+resolvectl dns
+
+# The live rules need root; the unit states and the rule files don't.
+section "firewall (live rules need root; these are the unit states and rule files)"
+for u in ufw bots-firewall; do echo "$u: $(systemctl is-active "$u")"; done
+grep -h '^DEFAULT_INPUT_POLICY' /etc/default/ufw || echo "/etc/default/ufw unreadable"
+grep -h '^### tuple' /etc/ufw/user.rules /etc/ufw/user6.rules 2>/dev/null || echo "no ufw rules readable"
+grep -hE 'accept|reject|drop' /etc/bots-firewall.nft 2>/dev/null | sed 's/^ *//' ||
+  echo "/etc/bots-firewall.nft unreadable"
+
+# Home LAN: nmap -sn without root only knocks on ports 80 and 443, but every
+# knock makes the kernel ask for the address's MAC, so the neighbour table
+# then lists everything that answered. MACs, since DHCP moves addresses.
+section "home network devices"
+dev=$(nmcli -t -f DEVICE,TYPE,STATE dev | awk -F: '$2 == "wifi" && $3 == "connected" {print $1; exit}')
+ssid=$(nmcli -t -f ACTIVE,SSID dev wifi list --rescan no 2>/dev/null | sed -n 's/^yes://p' | head -1)
+if [ -z "$dev" ] || [ "$ssid" != "$home_ssid" ]; then
+  echo "not on the home Wi-Fi (on: ${ssid:-none}); skipped"
+  exit 0
+fi
+subnet=$(ip -4 route show dev "$dev" scope link proto kernel | awk '{print $1; exit}')
+nmap -sn -n "$subnet" >/dev/null || echo "nmap failed; the list below may be short"
+seen=$(ip -4 neigh show dev "$dev" | awk '$2 == "lladdr" {print $3, $1}' | sort -u)
+[ -n "$seen" ] || { echo "no devices answered on $subnet"; exit 0; }
+mkdir -p "$state"
+if [ ! -f "$known" ]; then
+  printf '%s\n' "$seen" >"$known"
+  echo "first run: saved $(wc -l <"$known") devices on $subnet as known"
+  exit 0
+fi
+new=$(awk 'NR == FNR {k[$1]; next} !($1 in k)' "$known" - <<<"$seen")
+echo "$(wc -l <<<"$seen") devices on $subnet"
+if [ -n "$new" ]; then
+  echo "new since the known list (MAC address):"
+  echo "$new"
+  echo "(known list: $known; add a line to accept a device)"
+else
+  echo "no new devices"
+fi

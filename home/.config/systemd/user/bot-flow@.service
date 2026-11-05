@@ -1,0 +1,14 @@
+# One run of a bot's timer job (bot-flow in ~/.local/bin): it checks and
+# reports to Matrix, never changes anything. The bot-flow-*.timer units
+# start it; `systemctl --user start bot-flow@cipher` runs one by hand.
+[Unit]
+Description=bot-flow %i (check and report)
+After=omp-auth-gateway.service tuwunel.service
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/bin:/usr/bin
+# After a wake-up the Wi-Fi takes a moment, and every bot needs the AI.
+ExecStartPre=/usr/bin/nm-online -q -t 120
+ExecStart=%h/.local/bin/bot-flow %i
+TimeoutStartSec=1h
