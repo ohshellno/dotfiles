@@ -4,11 +4,10 @@
 #   bot-flow mesh-web     network/security news (Sundays the roundup) -> #mesh
 #   bot-flow mesh         watch over box's facts -> #mesh, marked watch
 #   bot-flow root         low-level news (Sundays the roundup) -> #root
-#   bot-flow root-level   weekly level note -> #root
 # A report of NOTHING is not posted.
 set -euo pipefail
 
-usage() { sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+usage() { sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 # bot-run directly: `bot put` keeps only the file name and `bot get` writes
 # into the current folder, but these files live under in/ and out/. And
 # `bot ask` builds a missing container or makes a key; a timer job must not.
@@ -56,10 +55,6 @@ case $1 in
   root)
     answer=$(run root ask <<<"News run. $(when) Follow your rules for the news run.")
     post "$answer" root
-    ;;
-  root-level)
-    note=$(run root ask <<<"Weekly level note, please.")
-    post "$note" root
     ;;
   *) usage ;;
 esac

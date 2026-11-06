@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# guru-facts: hand Guru my learning facts before each chat. Read-only on
+# box, no AI; it writes only into Guru's workspace (in/). `bot` and
+# bot-bridge run it before every chat with Guru.
+#   guru-facts           put in/SYLLABUS.md and in/learning.txt into Guru's container
+#   guru-facts --print   print the learning facts here instead
+# Guru reads the web, so it gets learning facts only, nothing else from
+# box. Trophies go as counts: a bug's details can be an unfixed hole in
+# someone's code, and they stay here.
+set -euo pipefail
+
+zeroday=$HOME/Projects/0day
+
+facts() {
+  printf '== Now (0day README)\n'
+  awk '/^## Now/ {on = 1; next} /^## / {on = 0} on' "$zeroday/README.md"
+
+  printf '\n== Syllabus checkboxes\n'
+  awk '/^## / {print} /^- \[[ x]\]/ {print}' "$zeroday/SYLLABUS.md"
+
+  printf '\n== 0day commits, last 30 days\n'
+  git -C "$zeroday" log --since=30.days --date=short --format='%ad %s'
+
+  # Each table: a header row, a separator row, then one row per entry.
+  printf '\n== Trophies\n'
+  awk -F'|' '
+    /^## / {sec = substr($0, 4); rows = 0; next}
+    /^\|/ {
+      rows++
+      if (rows <= 2) next
+      if (sec == "Belts" || sec == "Bosses beaten") print sec ":" $0
+      else count[sec]++
+    }
+    END {
+      n = split("Bounties won|CVEs|Bugs found", s, "|")
+      for (i = 1; i <= n; i++) printf "%s: %d\n", s[i], count[s[i]]
+    }' "$zeroday/TROPHIES.md"
+}
+
+case ${1:-} in
+  --print) facts ;;
+  "")
+    run() { sudo -n -u bots /usr/local/bin/bot-run guru "$@"; }
+    run put in/SYLLABUS.md <"$zeroday/SYLLABUS.md"
+    facts | run put in/learning.txt ;;
+  *) sed -n '5,6s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

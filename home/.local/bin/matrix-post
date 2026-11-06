@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # matrix-post: post a report to a Matrix room, as that room's bot.
-#   matrix-post [--kind watch] <main|mesh|root> [file]
+#   matrix-post [--kind watch] <main|mesh|root|guru> [file]
 # Text from the file, or stdin without one; the room is #<name>.
 # --kind watch marks a report that holds box's facts ("box.kind":"watch"
 # in the event), so bot-bridge never hands it to mesh-web, which reads the web.
@@ -21,7 +21,7 @@ if [ "${1:-}" = --kind ]; then
   shift 2
 fi
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
-case $1 in main | mesh | root) ;; *) usage ;; esac
+case $1 in main | mesh | root | guru) ;; *) usage ;; esac
 name=$1
 [ -r "$state/$name.token" ] || die "no token for $name; run matrix-setup"
 server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$HOME/.config/tuwunel/server.env")

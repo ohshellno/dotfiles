@@ -4,14 +4,15 @@
 #  - names the server after box's tailnet name (fixed forever after)
 #  - makes the users: ohshellno (admin, password printed once) and one per bot
 #  - logs each bot in and keeps its token in ~/.local/state/matrix
-#  - makes rooms #main #mesh #root, each bot in its own, ohshellno invited to all
+#  - makes rooms #main #mesh #root #guru, each bot in its own, ohshellno invited
+#    to all
 #  - deactivates the retired bots, which takes them out of their rooms, and
 #    drops their tokens
 # The rooms are not encrypted: the server is only reachable from box and
 # the tailnet, and matrix-post stays a plain curl call.
 set -euo pipefail
 
-bots=(main mesh root)
+bots=(main mesh root guru)
 retired=(module cipher index ram)
 hs=http://127.0.0.1:8008
 conf=$HOME/.config/tuwunel

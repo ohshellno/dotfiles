@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# bot-bridge: chat with Mesh or Root from Element. It waits for my messages
-# in the room and answers there, as the room's bot.
-#   bot-bridge mesh|root     (bot-bridge@mesh and @root run it)
-# #mesh is answered by the mesh-web container, #root by the root container. Neither
-# holds anything of mine, so a stolen phone or Matrix login can only talk
-# to them; the offline mesh container, which sees box's facts, stays SSH-only.
+# bot-bridge: chat with Mesh, Root or Guru from Element. It waits for my
+# messages in the room and answers there, as the room's bot.
+#   bot-bridge mesh|root|guru     (bot-bridge@mesh, @root and @guru run it)
+# #mesh is answered by the mesh-web container, #root by the root container, #guru by
+# the guru container. None holds anything of mine (Guru gets learning facts
+# only), so a stolen phone or Matrix login can only talk to them; the
+# offline mesh container, which sees box's facts, stays SSH-only.
 # Only messages from my own account count; the bot never sees a Matrix
 # token, and box posts its answer.
 set -euo pipefail
@@ -14,6 +15,7 @@ state=$HOME/.local/state/matrix
 case ${1:-} in
   mesh) name=mesh container=mesh-web label=Mesh ;;
   root) name=root container=root label=Root ;;
+  guru) name=guru container=guru label=Guru ;;
   *) sed -n '2,4s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
 server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$HOME/.config/tuwunel/server.env")
@@ -59,6 +61,7 @@ history() {
 answer() {
   typing true
   local prompt reply
+  [ "$container" != guru ] || guru-facts || echo "bot-bridge: could not refresh Guru's learning facts" >&2
   prompt="Chat with ohshellno in your Matrix room, from his phone. This is a chat, \
 not a scheduled run: don't write report or facts files. Recent messages, \
 oldest first:
