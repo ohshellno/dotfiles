@@ -1,6 +1,7 @@
-# Lets me chat with %i from Element: bot-bridge in ~/.local/bin.
+# Lets me chat in the #%i room from Element: bot-bridge in ~/.local/bin.
+# bot-bridge@mesh (mesh-web answers) and bot-bridge@root.
 [Unit]
-Description=Matrix chat bridge for the %i bot
+Description=Matrix chat bridge for the #%i room
 After=tuwunel.service omp-auth-gateway.service
 Wants=tuwunel.service
 

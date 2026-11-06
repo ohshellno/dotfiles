@@ -1,0 +1,11 @@
+# Persistent: a run missed while box slept happens when it wakes.
+[Unit]
+Description=Mesh's network and security news, daily (Sundays the weekly roundup)
+
+[Timer]
+OnCalendar=*-*-* 07:00
+Persistent=true
+Unit=bot-flow@mesh-web.service
+
+[Install]
+WantedBy=timers.target

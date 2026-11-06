@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# matrix-post: post a report to a bot's Matrix room, as that bot.
-#   matrix-post <name> [file]   text from the file, or stdin without one
-# <name> is main, module, cipher, index or ram; the room is #<name>.
+# matrix-post: post a report to a Matrix room, as that room's bot.
+#   matrix-post [--kind watch] <main|mesh|root> [file]
+# Text from the file, or stdin without one; the room is #<name>.
+# --kind watch marks a report that holds box's facts ("box.kind":"watch"
+# in the event), so bot-bridge never hands it to mesh-web, which reads the web.
 # Runs on box, never in a container: the bots never hold Matrix tokens.
 # matrix-setup made the tokens.
 set -euo pipefail
@@ -9,11 +11,17 @@ set -euo pipefail
 hs=http://127.0.0.1:8008
 state=$HOME/.local/state/matrix
 
-usage() { sed -n '2,4s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+usage() { sed -n '2,6s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 die() { echo "matrix-post: $*" >&2; exit 1; }
 
+kind=
+if [ "${1:-}" = --kind ]; then
+  [ "${2:-}" = watch ] || usage
+  kind=$2
+  shift 2
+fi
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
-case $1 in main | module | cipher | index | ram) ;; *) usage ;; esac
+case $1 in main | mesh | root) ;; *) usage ;; esac
 name=$1
 [ -r "$state/$name.token" ] || die "no token for $name; run matrix-setup"
 server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$HOME/.config/tuwunel/server.env")
@@ -28,7 +36,8 @@ call() {
 
 # Plain text as m.text: Element mutes m.notice by default, and a report
 # should reach the phone.
-payload=$(jq -Rs '{msgtype: "m.text", body: .}' "${2:-/dev/stdin}")
+payload=$(jq -Rs --arg k "$kind" '{msgtype: "m.text", body: .}
+  + if $k == "" then {} else {"box.kind": $k} end' "${2:-/dev/stdin}")
 [ "$(jq '.body | length' <<<"$payload")" -gt 0 ] || die "nothing to post"
 
 alias=$(jq -rn --arg a "#$name:$server" '$a | @uri')

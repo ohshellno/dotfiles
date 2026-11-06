@@ -1,5 +1,5 @@
-# omp settings inside RAM's container. `bot` grants the gateway key exactly
-# the models under modelRoles, so changing a model here needs `bot key ram`.
+# omp settings inside Root's container. `bot` grants the gateway key exactly
+# the models under modelRoles, so changing a model here needs `bot key root`.
 setupVersion: 2
 modelRoles:
   default: anthropic/claude-sonnet-5-5

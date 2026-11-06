@@ -1,56 +1,65 @@
 #!/usr/bin/env bash
 # bot-flow: the bots' timer jobs. The bot-flow-*.timer user units run these;
 # each only checks and reports, and box posts to Matrix, never the bot.
-#   bot-flow index    news check (Sundays the weekly roundup) -> #index
-#   bot-flow cipher   watch over box's facts -> #cipher
-#   bot-flow ram      weekly level note -> #ram
-# Index and Cipher post only when their answer is not NOTHING.
+#   bot-flow mesh-web     network/security news (Sundays the roundup) -> #mesh
+#   bot-flow mesh         watch over box's facts -> #mesh, marked watch
+#   bot-flow root         low-level news (Sundays the roundup) -> #root
+#   bot-flow root-level   weekly level note -> #root
+# A report of NOTHING is not posted.
 set -euo pipefail
 
-usage() { sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+usage() { sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 # bot-run directly: `bot put` keeps only the file name and `bot get` writes
 # into the current folder, but these files live under in/ and out/. And
 # `bot ask` builds a missing container or makes a key; a timer job must not.
 run() { sudo -n -u bots /usr/local/bin/bot-run "$@"; }
 
-post() { # post NAME TEXT, unless the text is empty or NOTHING
-  case $(tr -d '[:space:]' <<<"$2") in
-    "" | NOTHING) echo "bot-flow: $1 has nothing to report" ;;
-    *) matrix-post "$1" <<<"$2" ;;
+post() { # post TEXT matrix-post-args…, unless the text is empty or NOTHING
+  case $(tr -d '[:space:]' <<<"$1") in
+    "" | NOTHING) echo "bot-flow: ${*: -1} has nothing to report" ;;
+    *) matrix-post "${@:2}" <<<"$1" ;;
   esac
+}
+
+when() {
+  if [ "$(date +%u)" = 7 ]; then
+    echo "Sunday $(date +%F): the weekly roundup."
+  else
+    echo "$(date '+%A %F'): a daily check, truly major news only."
+  fi
 }
 
 [ $# -eq 1 ] || usage
 case $1 in
-  index)
+  mesh-web)
     # Empty last run's files first, so a run that writes nothing posts
     # nothing old.
-    run index put out/report.txt </dev/null
-    run index put out/facts.txt </dev/null
-    if [ "$(date +%u)" = 7 ]; then
-      when="Sunday $(date +%F): the weekly roundup."
-    else
-      when="$(date '+%A %F'): a daily check, truly major news only."
-    fi
-    run index ask <<<"$when Follow your rules for each run."
-    # Index's facts go to Cipher as data for its next watch.
-    run index get out/facts.txt | run cipher put in/index-facts.txt
-    report=$(run index get out/report.txt)
-    post index "$report"
+    run mesh-web put out/report.txt </dev/null
+    run mesh-web put out/facts.txt </dev/null
+    run mesh-web ask <<<"News run. $(when) Follow your rules for the news run."
+    # Its facts go to the offline Mesh as data for the next watch.
+    run mesh-web get out/facts.txt | run mesh put in/news-facts.txt
+    report=$(run mesh-web get out/report.txt)
+    post "$report" mesh
     ;;
-  cipher)
-    # The packages Index flagged, for box-facts to look up. Index read the
+  mesh)
+    # The packages mesh-web flagged, for box-facts to look up. It read the
     # web, so only names that look like package names get through.
-    mapfile -t pkgs < <(run cipher get in/index-facts.txt 2>/dev/null | awk '{print $1}' |
+    mapfile -t pkgs < <(run mesh get in/news-facts.txt 2>/dev/null | awk '{print $1}' |
       grep -E '^[a-z0-9@_+][a-z0-9@._+-]*$' | sort -u | head -50)
-    box-facts "${pkgs[@]}" | run cipher put in/facts.txt
+    box-facts "${pkgs[@]}" | run mesh put in/facts.txt
     # Assigned first, so a failed ask fails the job instead of posting nothing.
-    answer=$(run cipher ask <<<"watch: today's facts are in ~/work/in. Follow your watch-mode rules.")
-    post cipher "$answer"
+    answer=$(run mesh ask <<<"watch: today's facts are in ~/work/in. Follow your watch-mode rules.")
+    # Marked watch: it holds box's facts, so bot-bridge keeps it from mesh-web.
+    post "$answer" --kind watch mesh
     ;;
-  ram)
-    note=$(run ram ask <<<"Weekly level note, please.")
-    post ram "$note"
+  root)
+    answer=$(run root ask <<<"News run. $(when) Follow your rules for the news run.")
+    post "$answer" root
+    ;;
+  root-level)
+    note=$(run root ask <<<"Weekly level note, please.")
+    post "$note" root
     ;;
   *) usage ;;
 esac

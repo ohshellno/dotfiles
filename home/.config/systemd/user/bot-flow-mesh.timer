@@ -1,11 +1,11 @@
 # Persistent: a run missed while box slept happens when it wakes.
 [Unit]
-Description=Cipher's daily watch over box's facts
+Description=Mesh's daily watch over box's facts
 
 [Timer]
 OnCalendar=*-*-* 07:30
 Persistent=true
-Unit=bot-flow@cipher.service
+Unit=bot-flow@mesh.service
 
 [Install]
 WantedBy=timers.target

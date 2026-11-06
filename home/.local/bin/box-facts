@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# box-facts: box's daily facts for Cipher, as plain text. Read-only, no AI,
-# runs as me: Cipher has no internet and gets box only through this.
+# box-facts: box's daily facts for Mesh, as plain text. Read-only, no AI,
+# runs as me: the mesh container has no internet and gets box only through this.
 #   box-facts [package…]   also print the installed versions of these
-# (the packages Index flagged, so Cipher can tell whether box is behind).
+# (the packages mesh-web flagged, so Mesh can tell whether box is behind).
 set -euo pipefail
 
 home_ssid=SpectrumSetup-H0 # the home network: only there is the LAN scanned
@@ -31,7 +31,7 @@ out=$(arch-audit -u 2>&1) || out="arch-audit failed: $out"
 echo "${out:-none}"
 
 if [ $# -gt 0 ]; then
-  section "installed versions of packages Index flagged"
+  section "installed versions of packages mesh-web flagged"
   for p in "$@"; do pacman -Q "$p" 2>/dev/null || echo "$p not installed"; done
 fi
 
@@ -60,6 +60,35 @@ grep -h '^DEFAULT_INPUT_POLICY' /etc/default/ufw || echo "/etc/default/ufw unrea
 grep -h '^### tuple' /etc/ufw/user.rules /etc/ufw/user6.rules 2>/dev/null || echo "no ufw rules readable"
 grep -hE 'accept|reject|drop' /etc/bots-firewall.nft 2>/dev/null | sed 's/^ *//' ||
   echo "/etc/bots-firewall.nft unreadable"
+
+# What tried to get in: ufw logs each blocked packet to the kernel log,
+# which wheel may read. Grouped by source, interface and port. Routine LAN
+# chatter (multicast and broadcast, mDNS 5353, LLMNR 5355, SSDP 1900) is
+# only counted, so a real knock stands out. --grep exits 1 on no match.
+section "inbound attempts (last 24h, blocked by ufw)"
+rc=0
+log=$(journalctl -k --since -24h --grep 'UFW BLOCK' -o cat --no-pager 2>&1) || rc=$?
+if [ "$rc" -eq 0 ]; then
+  awk '/\[UFW BLOCK\]/ {
+      delete f
+      for (i = 1; i <= NF; i++) if ((j = index($i, "=")) > 1) f[substr($i, 1, j - 1)] = substr($i, j + 1)
+      if (f["DST"] ~ /^(ff02:|2(2[4-9]|3[0-9])\.|255\.255\.255\.255$)/ || f["DST"] ~ /\.255$/ ||
+        f["DPT"] ~ /^(5353|5355|1900)$/) { noise++; next }
+      port = f["PROTO"] ~ /^ICMP/ ? f["PROTO"] " type " f["TYPE"] : f["PROTO"] " port " f["DPT"]
+      if (!n[f["SRC"] " on " f["IN"] ", " port]++) kinds++
+    }
+    END {
+      for (k in n) printf "%dx from %s\n", n[k], k | "sort -rn | head -30"
+      close("sort -rn | head -30")
+      if (kinds > 30) print "(" kinds - 30 " more sources not shown)"
+      if (!kinds) print "none besides routine noise"
+      printf "dropped %d routine multicast/broadcast hits (mDNS, LLMNR, SSDP and the like)\n", noise
+    }' <<<"$log"
+elif [ "$rc" -eq 1 ] && [ -z "$log" ]; then
+  echo "none"
+else
+  echo "journalctl failed: $log"
+fi
 
 # Home LAN: nmap -sn without root only knocks on ports 80 and 443, but every
 # knock makes the kernel ask for the address's MAC, so the neighbour table

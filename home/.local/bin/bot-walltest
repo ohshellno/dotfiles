@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # bot-walltest: prove the walls around the bot containers hold. Runs bot-run's
-# probe inside each container, which prints PASS or FAIL per wall.
+# probe inside each container, which prints PASS or FAIL per wall. Then the door:
+# opens one to the router for 2 minutes, checks online containers get through
+# and the offline one (mesh) does not, shuts it, checks all are blocked.
 #   bot-walltest [name…]   default: every bot in ~/.config/bots
 # Exits 1 on any FAIL.
 set -euo pipefail
 
 conf=$HOME/.config/bots
 canary=47999
+router=192.168.20.1
 
 # "Blocked" only means something if the target is open from box itself, so
 # open a canary port on every box address, then check the targets from here.
 ncat --listen --keep-open --recv-only "$canary" </dev/null >/dev/null 2>&1 &
 pid=$!
-trap 'kill "$pid" 2>/dev/null' EXIT
+door=no
+# The door shuts on any exit, even a failed run.
+trap 'kill "$pid" 2>/dev/null; [ "$door" = no ] || sudo -n /usr/local/bin/bot-door close "$router" >/dev/null' EXIT
 sleep 1
 # shellcheck disable=SC2016 # $0/$1 are for the inner bash
 open() { timeout 3 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$1" "$2" 2>/dev/null; }
@@ -32,4 +37,16 @@ for b; do
   echo "== $b"
   sudo -n -u bots /usr/local/bin/bot-run "$b" walltest || status=1
 done
+
+if open "$router" 80; then
+  echo "== door to $router"
+  door=yes
+  sudo -n /usr/local/bin/bot-door open "$router" 2
+  for b; do sudo -n -u bots /usr/local/bin/bot-run "$b" walltest open | sed "s/^/$b  /" || status=1; done
+  sudo -n /usr/local/bin/bot-door close "$router"
+  door=no
+  for b; do sudo -n -u bots /usr/local/bin/bot-run "$b" walltest closed | sed "s/^/$b  /" || status=1; done
+else
+  echo "WARN  door check skipped: $router:80 is closed on box too"
+fi
 exit "$status"

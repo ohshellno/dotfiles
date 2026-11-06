@@ -1,13 +1,16 @@
-# Module's container: omp plus the tools to build and test things for box
-# (compilers, make, shellcheck for the bash he writes). It reaches the AI
-# only through box's auth gateway with its own limited key, and holds no
-# login of mine. `bot build module` builds it from this folder.
+# Root's container, hardware and C: omp plus a C toolchain, gdb, the C man pages,
+# and ssh/python3/file/xxd for device jobs. It reaches the AI only through
+# box's auth gateway with its own limited key, and holds no login of mine.
+# The LAN stays walled off except a device Main opens with `bot door`; the
+# wall goes by user, so an open door holds for every online container.
+# `bot build root` builds it from this folder.
 FROM docker.io/oven/bun:1-debian
 ARG OMP_VERSION
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates git curl build-essential shellcheck \
+      ca-certificates git curl build-essential gdb man-db manpages-dev \
+      shellcheck openssh-client python3 file xxd \
  && rm -rf /var/lib/apt/lists/* \
  && BUN_INSTALL=/usr/local bun install -g "@oh-my-pi/pi-coding-agent@${OMP_VERSION}"
 

@@ -1,6 +1,6 @@
 # One run of a bot's timer job (bot-flow in ~/.local/bin): it checks and
 # reports to Matrix, never changes anything. The bot-flow-*.timer units
-# start it; `systemctl --user start bot-flow@cipher` runs one by hand.
+# start it; `systemctl --user start bot-flow@mesh` runs one by hand.
 [Unit]
 Description=bot-flow %i (check and report)
 After=omp-auth-gateway.service tuwunel.service

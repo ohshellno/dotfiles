@@ -4,13 +4,15 @@
 #  - names the server after box's tailnet name (fixed forever after)
 #  - makes the users: ohshellno (admin, password printed once) and one per bot
 #  - logs each bot in and keeps its token in ~/.local/state/matrix
-#  - makes rooms #main #module #cipher #index #ram, each bot in its own,
-#    ohshellno invited to all
+#  - makes rooms #main #mesh #root, each bot in its own, ohshellno invited to all
+#  - deactivates the retired bots, which takes them out of their rooms, and
+#    drops their tokens
 # The rooms are not encrypted: the server is only reachable from box and
 # the tailnet, and matrix-post stays a plain curl call.
 set -euo pipefail
 
-bots=(main module cipher index ram)
+bots=(main mesh root)
+retired=(module cipher index ram)
 hs=http://127.0.0.1:8008
 conf=$HOME/.config/tuwunel
 data=$HOME/.local/share/tuwunel
@@ -47,6 +49,17 @@ exists() {
 # Letters and digits only: a leading "-" would read as an admin command flag.
 pw() { head -c 24 /dev/urandom | base64 | tr -d '+/='; }
 uri() { jq -rn --arg s "$1" '$s | @uri'; }
+
+# A deactivated account answers any login with M_USER_DEACTIVATED, before
+# the password is checked, so a wrong password tells the two apart.
+deactivated() {
+  local login out
+  login=$(jq -n --arg u "$1" '{type: "m.login.password",
+    identifier: {type: "m.id.user", user: $u}, password: "-"}')
+  # The login is meant to fail; only its error code counts.
+  out=$(call - POST /_matrix/client/v3/login "$login" 2>/dev/null) || true
+  jq -e '.errcode == "M_USER_DEACTIVATED"' <<<"$out" >/dev/null 2>&1
+}
 
 [ -f "$unit" ] || die "no $unit; stow the dotfiles first"
 mkdir -p "$data"
@@ -92,6 +105,10 @@ for b in "${bots[@]}"; do
     cmds+=("users create-user $b ${bot_pw[$b]}")
   fi
 done
+# Deactivating also makes it leave every room.
+for b in "${retired[@]}"; do
+  if exists "$b" && ! deactivated "$b"; then cmds+=("users deactivate $b"); fi
+done
 if [ ${#cmds[@]} -gt 0 ]; then
   cmds+=("server shutdown")
   # Passwords go in through an env file (mode 600), not the command line.
@@ -108,6 +125,7 @@ if [ ${#cmds[@]} -gt 0 ]; then
   systemctl --user start tuwunel
   up
 fi
+for b in "${retired[@]}"; do rm -f "$state/$b.token" "$state/$b.since"; done
 
 # Each bot's token. The fixed device ID means a rerun replaces the old
 # login instead of piling up new ones.
@@ -137,7 +155,7 @@ for b in "${bots[@]}"; do
   esac
 done
 
-echo "matrix-setup: server $server ready, rooms: ${bots[*]}"
+echo "matrix-setup: server $server ready, rooms: ${bots[*]}; retired: ${retired[*]}"
 if [ -n "$ohshellno_pw" ]; then
   echo "Your login (shown once, change it in Element): user $me, password $ohshellno_pw"
 fi

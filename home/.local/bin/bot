@@ -10,6 +10,10 @@
 #   bot build <name>       rebuild its container from ~/.config/bots/<name>
 #   bot key <name>         new gateway key (after changing its models)
 #   bot new <name>         start a new bot from the template
+#   bot rm <name>          delete a retired bot: container, workspace, chats, key
+#   bot door <ip> [min]    let the online bots reach one LAN device (60, max 240)
+#   bot door close <ip>    shut it early
+#   bot door list          open doors and their time left
 # A bot is a folder in ~/.config/bots: Containerfile (its tools), config.yml
 # (its models), AGENTS.md (its rules). harden.sh sets up the bots user.
 set -euo pipefail
@@ -18,7 +22,7 @@ conf=$HOME/.config/bots
 repo=$HOME/.dotfiles/home/.config/bots
 clients=$HOME/.local/state/bots/gateway-clients.json
 
-usage() { sed -n '2,12s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+usage() { sed -n '2,16s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 run() { sudo -n -u bots /usr/local/bin/bot-run "$@"; }
 
 build() {
@@ -57,8 +61,19 @@ ready() {
 chat() { ready "$1"; exec sudo -n -u bots /usr/local/bin/bot-run "$1" chat; }
 
 # The bot's Matrix room gets a copy of each job and its answer, so my phone
-# shows the team working. A failed post never stops the job.
-feed() { matrix-post "$1" <<<"$2" >/dev/null 2>&1 || echo "bot: could not post to #$1" >&2; }
+# shows the team working. A failed post never stops the job. mesh holds
+# box's facts, so its copies are marked watch and the bridge keeps them
+# from mesh-web, which reads the web. Containers without a room post nothing.
+feed() {
+  local -a room
+  case $1 in
+    mesh) room=(--kind watch mesh) ;;
+    mesh-web) room=(mesh) ;;
+    root) room=(root) ;;
+    *) return 0 ;;
+  esac
+  matrix-post "${room[@]}" <<<"$2" >/dev/null 2>&1 || echo "bot: could not post to #${room[-1]}" >&2
+}
 
 [ $# -ge 1 ] || usage
 case $1 in
@@ -90,6 +105,26 @@ case $1 in
     cp -r "$repo/template" "$repo/$2"
     stow --dir="$HOME/.dotfiles" --no-folding --restow --target="$HOME" home
     echo "bot: made $conf/$2. Give it its job in AGENTS.md and its tools in the Containerfile, then: bot $2" ;;
+  rm)
+    [ $# -eq 2 ] && [[ $2 =~ ^[a-z][a-z0-9-]{0,30}$ && $2 != template ]] || usage
+    # Retire it in the repo first, so a restow cannot bring it back.
+    [ ! -e "$repo/$2" ] && [ ! -f "$conf/$2/Containerfile" ] ||
+      { echo "bot: $2 is still in $repo; delete its folder there and restow first" >&2; exit 1; }
+    if [ -f "$clients" ]; then
+      jq --arg n "$2" 'del(.[$n])' "$clients" >"$clients.new"
+      chmod 600 "$clients.new"
+      mv "$clients.new" "$clients"
+    fi
+    run "$2" remove
+    echo "bot: removed $2 (snapper keeps hourly copies of its folder)" ;;
+  door)
+    # The firewall goes by user, so a door lets every online container in, not
+    # just one; the offline mesh container has no network card either way.
+    case ${2:-} in
+      close) [ $# -eq 3 ] || usage; sudo -n /usr/local/bin/bot-door close "$3" ;;
+      list) [ $# -eq 2 ] || usage; sudo -n /usr/local/bin/bot-door list ;;
+      *) [ $# -ge 2 ] && [ $# -le 3 ] || usage; sudo -n /usr/local/bin/bot-door open "${@:2}" ;;
+    esac ;;
   *)
     [ $# -eq 1 ] || usage
     if [ -n "${HERDR_PANE_ID:-}" ]; then

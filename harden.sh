@@ -81,7 +81,9 @@ cd /
 data=/srv/bots/data/$name
 image=localhost/bot-$name
 key=$data/gateway-key
-mkdir -p "$data/work" "$data/omp"
+# Only the commands that run or fill the container make its folder, so remove,
+# built and has-key on a gone bot do not bring the folder back.
+mkdata() { mkdir -p "$data/work" "$data/omp"; }
 
 # A path inside the bot's workspace: nothing absolute, no way up.
 work_path() {
@@ -97,7 +99,7 @@ work_path() {
 # 127.0.0.1:4000 on to the gateway (--splice-only -T 4000) and nothing else,
 # so no internet and no DNS, which could carry data out in its lookups. The
 # firewall goes by user and cannot tell containers apart, so this has to be here.
-offline_bots="cipher"
+offline_bots="mesh"
 offline=no
 case " $offline_bots " in *" $name "*) offline=yes ;; esac
 # shellcheck disable=SC2054 # the commas belong to pasta's options
@@ -107,6 +109,7 @@ else
   net=(--network pasta:--map-host-loopback,169.254.1.3 --dns 169.254.1.1 --dns-search .)
 fi
 container() {
+  mkdata
   [ -s "$key" ] || { echo "bot-run: $name has no gateway key yet" >&2; exit 1; }
   podman image exists "$image" || { echo "bot-run: $name is not built yet" >&2; exit 1; }
   BOT_GATEWAY_TOKEN=$(<"$key")
@@ -141,13 +144,17 @@ case $cmd in
     podman build --pull=newer --build-arg "OMP_VERSION=$1" -t "$image" "$ctx" ;;
   built) podman image exists "$image" ;;
   set-key) # the gateway key on stdin
+    mkdata
     head -c 256 | tr -cd 'A-Za-z0-9_-' >"$key.new"
     [ "$(wc -c <"$key.new")" -ge 32 ] || { rm -f "$key.new"; echo "bot-run: key too short" >&2; exit 2; }
     mv "$key.new" "$key" ;;
   has-key) [ -s "$key" ] ;;
-  put) f=$(work_path "${1:-}"); mkdir -p "$(dirname "$f")"; cat >"$f" ;;
+  put) f=$(work_path "${1:-}"); mkdata; mkdir -p "$(dirname "$f")"; cat >"$f" ;;
   get) f=$(work_path "${1:-}"); [ -f "$f" ] || { echo "bot-run: no such file" >&2; exit 1; }; cat "$f" ;;
-  ls) cd "$data/work" && find . -mindepth 1 -printf '%P\n' | sort ;;
+  ls) [ ! -d "$data/work" ] || { cd "$data/work" && find . -mindepth 1 -printf '%P\n' | sort; } ;;
+  remove) # the image and the folder (workspace, chats, key); snapper keeps hourly copies
+    if podman image exists "$image"; then podman rmi "$image"; fi
+    rm -rf "$data" ;;
   log) # read-only: list the bot's chats, or print chat N
     mapfile -t chats < <(find "$data/omp/agent/sessions" -name '*.jsonl' -printf '%T@ %p\n' 2>/dev/null |
       sort -rn | cut -d' ' -f2-)
@@ -168,11 +175,15 @@ case $cmd in
   walltest) # PASS or FAIL per wall, from inside the container; exit 1 on any FAIL.
     # The probe lives here, root-owned, so neither a bot nor its folder can
     # soften it, and it needs nothing in the image beyond bash and bun.
-    # bot-walltest (~/.local/bin) runs it for every bot.
-    tty=-i; container bash -s -- "$offline" <<'PROBE' ;;
+    # bot-walltest (~/.local/bin) runs it for every bot. Mode: all (every
+    # wall, no door open), open (a door to the router is open: online containers
+    # reach it, offline ones still cannot) or closed (the door shut again).
+    mode=${1:-all}
+    [[ $mode =~ ^(all|open|closed)$ ]] || { echo "bot-run: walltest all|open|closed" >&2; exit 2; }
+    tty=-i; container bash -s -- "$offline" "$mode" <<'PROBE' ;;
 # shellcheck disable=SC2016,SC2329 # $0/$1 are for the inner bash; expect calls these
 set -u
-offline=$1 fail=0 gw=169.254.1.3
+offline=$1 mode=$2 fail=0 gw=169.254.1.3
 [ "$offline" = no ] || gw=127.0.0.1
 # expect yes|no LABEL COMMAND...: PASS when the command works (yes) or fails (no).
 expect() {
@@ -189,6 +200,16 @@ http() {
 }
 https() { timeout 15 bun -e 'await fetch("https://example.com")' >/dev/null; }
 
+# The door: bot-walltest opens one to the router for these two modes. Only
+# online containers go through it; box itself stays shut behind it.
+if [ "$mode" != all ]; then
+  want=no
+  if [ "$mode" = open ] && [ "$offline" = no ]; then want=yes; fi
+  expect "$want" "door $mode: LAN router 192.168.20.1:80 $([ "$want" = yes ] && echo reachable || echo blocked)" \
+    tcp 192.168.20.1 80
+  expect no "door $mode: box 169.254.1.2:47999 still blocked" tcp 169.254.1.2 47999
+  exit "$fail"
+fi
 expect no "no /home/ohshellno" test -e /home/ohshellno
 expect no "no /srv/bots (the bots' data)" test -e /srv/bots
 expect no "no mounts from box's home" grep -q ohshellno /proc/self/mountinfo
@@ -216,9 +237,70 @@ PROBE
 esac
 EOF
 chmod 755 /usr/local/bin/bot-run
+cat >/usr/local/bin/bot-door <<'EOF'
+#!/bin/bash
+# bot-door: for one job, let the bots reach ONE device on my LAN for a
+# while, by putting its address in the bots firewall's door set (see
+# /etc/bots-firewall.nft). The firewall goes by user, so while a door is
+# open every online bot container can reach that device; the offline ones have
+# no network card and still cannot. Doors close by themselves when the
+# time runs out, and also whenever the bots firewall is loaded again
+# (harden.sh, reboot). Root runs it through sudo; `bot door` is the front
+# end. Written by ~/.dotfiles/harden.sh; edit it there.
+#   bot-door open <ip> [minutes]   default 60, at most 240
+#   bot-door close <ip>
+#   bot-door list
+set -euo pipefail
+export PATH=/usr/bin
+usage() { echo "usage: bot-door open <ip> [minutes] | close <ip> | list" >&2; exit 2; }
+
+# A private (RFC 1918) address on the LAN, written plainly, and not one of
+# box's own: box's services stay shut even through a door (the firewall
+# rejects box's addresses before it looks at the door; this says why).
+check_ip() {
+  local o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])' a b
+  [[ $1 =~ ^$o\.$o\.$o\.$o$ ]] || { echo "bot-door: $1 is not an IPv4 address" >&2; exit 2; }
+  a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]}
+  [[ $a = 10 || ($a = 172 && $b -ge 16 && $b -le 31) || ($a = 192 && $b = 168) ]] ||
+    { echo "bot-door: $1 is not a private LAN address" >&2; exit 2; }
+  # Read first: a pipe into grep -q could die of SIGPIPE and pass a match.
+  local own
+  own=$(ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1)
+  ! grep -qxF "$1" <<<"$own" || { echo "bot-door: $1 is box itself" >&2; exit 2; }
+}
+
+case ${1:-} in
+  open)
+    [ $# -ge 2 ] && [ $# -le 3 ] || usage
+    check_ip "$2"
+    min=${3:-60}
+    if ! [[ $min =~ ^[1-9][0-9]{0,2}$ ]] || ((min > 240)); then echo "bot-door: minutes from 1 to 240" >&2; exit 2; fi
+    # Add, delete, add in one go: opening an open door resets its clock.
+    nft -f - <<NFT
+add element inet bots door { $2 }
+delete element inet bots door { $2 }
+add element inet bots door { $2 timeout ${min}m }
+NFT
+    echo "bot-door: $2 open to the online bots for $min minutes" ;;
+  close)
+    [ $# -eq 2 ] || usage
+    check_ip "$2"
+    # The add makes closing a shut door fine too.
+    nft -f - <<NFT
+add element inet bots door { $2 }
+delete element inet bots door { $2 }
+NFT
+    echo "bot-door: $2 closed" ;;
+  list) [ $# -eq 1 ] || usage; nft list set inet bots door ;;
+  *) usage ;;
+esac
+EOF
+chmod 755 /usr/local/bin/bot-door
 cat >/etc/sudoers.d/bots <<EOF
-# I may run bot-run as bots without a password, and nothing else as bots.
+# I may run bot-run as bots without a password, and nothing else as bots;
+# and bot-door as root, which checks its own arguments.
 $user ALL=(bots) NOPASSWD: /usr/local/bin/bot-run
+$user ALL=(root) NOPASSWD: /usr/local/bin/bot-door
 EOF
 chmod 440 /etc/sudoers.d/bots
 visudo -cf /etc/sudoers.d/bots
@@ -292,12 +374,18 @@ loginctl enable-linger "$user"
 # tailnet. Rootless podman's network (pasta) runs as bots, so matching the
 # user covers everything the bot containers send. Packets without a socket
 # (kernel replies) never match skuid, so box's own traffic is untouched.
+# The door set holds LAN devices bot-door lets the bots reach for a while;
+# it starts empty each time this file loads, so doors close on reload.
 # A separate nftables table, so the ufw reset above leaves it alone; the
 # unit loads it again at boot.
 cat >/etc/bots-firewall.nft <<'EOF'
 table inet bots
 delete table inet bots
 table inet bots {
+  set door {
+    type ipv4_addr
+    flags timeout
+  }
   chain output {
     type filter hook output priority 0; policy accept;
     meta skuid "bots" jump bots
@@ -306,6 +394,7 @@ table inet bots {
     ip daddr 127.0.0.1 tcp dport 4000 accept
     ip daddr 127.0.0.53 meta l4proto { tcp, udp } th dport 53 accept
     fib daddr type local counter reject
+    ip daddr @door counter accept
     ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 } counter reject
     ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } counter reject
   }

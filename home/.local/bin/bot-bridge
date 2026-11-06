@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# bot-bridge: chat with RAM or Index from Element. It waits for my messages
-# in the bot's Matrix room and answers there, as the bot.
-#   bot-bridge ram|index     (bot-bridge@ram and @index run it)
-# Only these two: a tutor and a news reader hold nothing of value, so a
-# stolen phone or Matrix login can only talk to them. Module and Cipher stay
-# SSH-only. Only messages from my own account count; the bot never sees a
-# Matrix token, and box posts its answer.
+# bot-bridge: chat with Mesh or Root from Element. It waits for my messages
+# in the room and answers there, as the room's bot.
+#   bot-bridge mesh|root     (bot-bridge@mesh and @root run it)
+# #mesh is answered by the mesh-web container, #root by the root container. Neither
+# holds anything of mine, so a stolen phone or Matrix login can only talk
+# to them; the offline mesh container, which sees box's facts, stays SSH-only.
+# Only messages from my own account count; the bot never sees a Matrix
+# token, and box posts its answer.
 set -euo pipefail
 
 hs=http://127.0.0.1:8008
 state=$HOME/.local/state/matrix
 case ${1:-} in
-  ram) name=ram label=RAM ;;
-  index) name=index label=Index ;;
+  mesh) name=mesh container=mesh-web label=Mesh ;;
+  root) name=root container=root label=Root ;;
   *) sed -n '2,4s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
 server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$HOME/.config/tuwunel/server.env")
@@ -41,10 +42,18 @@ typing() {
 }
 
 # The last 20 messages, oldest first, so the bot can pick up the thread.
+# Watch reports (matrix-post --kind watch) hold box's facts and never go to
+# a container with the web. A reply's quoted fallback (">" lines, then a blank
+# line) is cut too, since it may quote a watch report.
 history() {
   call GET "/_matrix/client/v3/rooms/$r/messages?dir=b&limit=20" |
-    jq -r --arg me "$me" --arg l "$label" '[.chunk[] | select(.type == "m.room.message")]
-      | reverse[] | "\(if .sender == $me then "ohshellno" else $l end): \(.content.body)"'
+    jq -r --arg me "$me" --arg l "$label" '[.chunk[] | select(.type == "m.room.message"
+        and .content["box.kind"] != "watch")]
+      | reverse[]
+      | (.content.body // "") as $b
+      | (if .content["m.relates_to"]["m.in_reply_to"] then $b | sub("^(>[^\n]*\n)+\n*"; "")
+         else $b end) as $body
+      | "\(if .sender == $me then "ohshellno" else $l end): \($body)"'
 }
 
 answer() {
@@ -57,7 +66,7 @@ oldest first:
 $(history)
 
 Answer his last message. Phone-sized, plain text, no markdown."
-  reply=$(sudo -n -u bots /usr/local/bin/bot-run "$name" ask <<<"$prompt" 2>/dev/null) ||
+  reply=$(sudo -n -u bots /usr/local/bin/bot-run "$container" ask <<<"$prompt" 2>/dev/null) ||
     reply="I hit an error answering that. Try again, or ask Main."
   typing false
   matrix-post "$name" <<<"$reply"
