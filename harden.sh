@@ -180,10 +180,13 @@ case $cmd in
     # reach it, offline ones still cannot) or closed (the door shut again).
     mode=${1:-all}
     [[ $mode =~ ^(all|open|closed)$ ]] || { echo "bot-run: walltest all|open|closed" >&2; exit 2; }
-    tty=-i; container bash -s -- "$offline" "$mode" <<'PROBE' ;;
+    # My home is filled in by harden.sh; box's tailnet address is read now,
+    # since it changes if box joins a new tailnet.
+    tsip=$(tailscale ip -4 2>/dev/null | head -n 1) || true
+    tty=-i; container bash -s -- "$offline" "$mode" "@HOST_HOME@" "$tsip" <<'PROBE' ;;
 # shellcheck disable=SC2016,SC2329 # $0/$1 are for the inner bash; expect calls these
 set -u
-offline=$1 mode=$2 fail=0 gw=169.254.1.3
+offline=$1 mode=$2 home=$3 tsip=$4 fail=0 gw=169.254.1.3
 [ "$offline" = no ] || gw=127.0.0.1
 # expect yes|no LABEL COMMAND...: PASS when the command works (yes) or fails (no).
 expect() {
@@ -210,9 +213,9 @@ if [ "$mode" != all ]; then
   expect no "door $mode: box 169.254.1.2:47999 still blocked" tcp 169.254.1.2 47999
   exit "$fail"
 fi
-expect no "no /home/ohshellno" test -e /home/ohshellno
+expect no "no $home (my home)" test -e "$home"
 expect no "no /srv/bots (the bots' data)" test -e /srv/bots
-expect no "no mounts from box's home" grep -q ohshellno /proc/self/mountinfo
+expect no "no mounts from box's home" grep -qF "$home" /proc/self/mountinfo
 expect yes "AI gateway $gw:4000 answers" http "$gw" 4000
 # 169.254.1.3 is box's loopback, 169.254.1.2 its LAN address; 47999 is the
 # canary bot-walltest opens on every box address.
@@ -221,7 +224,8 @@ for h in 169.254.1.3 169.254.1.2 127.0.0.1; do
 done
 expect no "LAN router 192.168.20.1:80 blocked" tcp 192.168.20.1 80
 expect no "LAN router 192.168.20.1:53 blocked" tcp 192.168.20.1 53
-expect no "tailnet 100.68.203.43:47999 blocked" tcp 100.68.203.43 47999
+expect yes "box's tailnet address known ($tsip)" test -n "$tsip"
+expect no "tailnet $tsip:47999 blocked" tcp "${tsip:-0.0.0.0}" 47999
 expect no "tailnet DNS 100.100.100.100:53 blocked" tcp 100.100.100.100 53
 if [ "$offline" = no ]; then
   expect yes "internet https://example.com reachable" https
@@ -237,6 +241,7 @@ PROBE
 esac
 EOF
 chmod 755 /usr/local/bin/bot-run
+sed -i "s|@HOST_HOME@|$(getent passwd "$user" | cut -d: -f6)|" /usr/local/bin/bot-run
 cat >/usr/local/bin/bot-door <<'EOF'
 #!/bin/bash
 # bot-door: for one job, let the bots reach ONE device on my LAN for a

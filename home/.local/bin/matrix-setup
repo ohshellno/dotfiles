@@ -2,9 +2,10 @@
 # matrix-setup: set up the Matrix server for the bots' reports. Safe to
 # rerun: it only adds what is missing.
 #  - names the server after box's tailnet name (fixed forever after)
-#  - makes the users: ohshellno (admin, password printed once) and one per bot
+#  - makes the users: me, named after my Linux user (admin, password printed
+#    once), and one per bot
 #  - logs each bot in and keeps its token in ~/.local/state/matrix
-#  - makes rooms #main #mesh #root #guru, each bot in its own, ohshellno invited
+#  - makes rooms #main #mesh #root #guru, each bot in its own, me invited
 #    to all
 #  - deactivates the retired bots, which takes them out of their rooms, and
 #    drops their tokens
@@ -77,7 +78,7 @@ if [ ! -f "$env" ]; then
     "$server" "$server" >"$env"
 fi
 server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$env")
-me=@ohshellno:$server
+me=@$USER:$server
 
 image=$(sed -n 's/^Image=//p' "$unit")
 # Pull now: a first start that has to pull can outlast systemd's timeout.
@@ -90,12 +91,12 @@ up
 # only run at startup with the server stopped (the database is locked
 # while it runs), so collect them, then do one run that ends in shutdown.
 cmds=()
-ohshellno_pw=
+my_pw=
 declare -A bot_pw=()
-if ! exists ohshellno; then
-  ohshellno_pw=$(pw)
+if ! exists "$USER"; then
+  my_pw=$(pw)
   # First user made, so it becomes the server admin.
-  cmds+=("users create-user ohshellno $ohshellno_pw")
+  cmds+=("users create-user $USER $my_pw")
 fi
 for b in "${bots[@]}"; do
   [ -f "$state/$b.token" ] && call "$b" GET /_matrix/client/v3/account/whoami >/dev/null 2>&1 && continue
@@ -157,8 +158,8 @@ for b in "${bots[@]}"; do
 done
 
 echo "matrix-setup: server $server ready, rooms: ${bots[*]}; retired: ${retired[*]}"
-if [ -n "$ohshellno_pw" ]; then
-  echo "Your login (shown once, change it in Element): user $me, password $ohshellno_pw"
+if [ -n "$my_pw" ]; then
+  echo "Your login (shown once, change it in Element): user $me, password $my_pw"
 fi
 
 # The phone reaches the server through tailscale serve (HTTPS, tailnet

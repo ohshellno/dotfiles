@@ -19,7 +19,7 @@ case ${1:-} in
   *) sed -n '2,4s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
 server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$HOME/.config/tuwunel/server.env")
-me="@ohshellno:$server"
+me="@$USER:$server"
 bot="@$name:$server"
 since_file=$state/$name.since
 
@@ -49,20 +49,20 @@ typing() {
 # line) is cut too, since it may quote a watch report.
 history() {
   call GET "/_matrix/client/v3/rooms/$r/messages?dir=b&limit=20" |
-    jq -r --arg me "$me" --arg l "$label" '[.chunk[] | select(.type == "m.room.message"
+    jq -r --arg me "$me" --arg my "$USER" --arg l "$label" '[.chunk[] | select(.type == "m.room.message"
         and .content["box.kind"] != "watch")]
       | reverse[]
       | (.content.body // "") as $b
       | (if .content["m.relates_to"]["m.in_reply_to"] then $b | sub("^(>[^\n]*\n)+\n*"; "")
          else $b end) as $body
-      | "\(if .sender == $me then "ohshellno" else $l end): \($body)"'
+      | "\(if .sender == $me then $my else $l end): \($body)"'
 }
 
 answer() {
   typing true
   local prompt reply
   [ "$container" != guru ] || guru-facts || echo "bot-bridge: could not refresh Guru's learning facts" >&2
-  prompt="Chat with ohshellno in your Matrix room, from his phone. This is a chat, \
+  prompt="Chat with $USER in your Matrix room, from his phone. This is a chat, \
 not a scheduled run: don't write report or facts files. Recent messages, \
 oldest first:
 

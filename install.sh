@@ -52,15 +52,20 @@ stow --no-folding --restow --target="$HOME" home
 
 # Tools that are not packaged: Claude Code and herdr from their own
 # installers, OMP from npm through bun (it lands in ~/.bun/bin, which .zshrc
-# puts on PATH).
+# puts on PATH), the codecrafters CLI (it sudos into /usr/local/bin) and
+# trafilatura as a uv tool.
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
 command -v herdr >/dev/null || curl -fsSL https://herdr.dev/install.sh | sh
 command -v omp >/dev/null || bun install -g @oh-my-pi/pi-coding-agent
+command -v codecrafters >/dev/null || curl -fsSL https://codecrafters.io/install.sh | sh
+command -v trafilatura >/dev/null || uv tool install trafilatura
 
 command -v bat >/dev/null && bat cache --build >/dev/null
-[ "$(basename "${SHELL:-}")" = zsh ] || chsh -s "$(command -v zsh)"
-sudo systemctl enable bluetooth.service tailscaled.service 2>/dev/null || true
+# Through sudo, which is already open: plain chsh would ask for the password.
+zsh=$(command -v zsh)
+[ "$(getent passwd "$USER" | cut -d: -f7)" = "$zsh" ] || sudo chsh -s "$zsh" "$USER"
+sudo systemctl enable bluetooth.service 2>/dev/null || true
 # ly is the only login screen: CachyOS installs another display manager
 # (Plasma Login, or SDDM) that would start after ly and take over. ly runs
 # one instance per terminal; use tty1, where boot lands, in place of its
@@ -70,7 +75,33 @@ for dm in plasmalogin sddm gdm lightdm; do
 done
 sudo systemctl disable getty@tty1.service ly@tty2.service 2>/dev/null || true
 sudo systemctl enable ly@tty1.service
+
+# Box joins the tailnet before harden.sh: the firewall, `tailscale serve`
+# (Matrix over HTTPS) and the bots' wall test all need it. The first run
+# prints a login link; open it and log in.
+sudo systemctl enable --now tailscaled.service
+tailscale ip -4 >/dev/null 2>&1 || sudo tailscale up
 ./harden.sh
+
+# ~/Projects/0day is the kali container's work folder, kept on /srv by harden.sh.
+mkdir -p "$HOME/Projects"
+ln -sfn /srv/kali/0day "$HOME/Projects/0day"
+
+# My user services: the AI gateway the bots use, Matrix for their reports,
+# then each bot's container and key, the chat bridges and the scheduled bot jobs.
+# The kali container last. Each step skips what is already there.
+systemctl --user daemon-reload
+systemctl --user enable --now omp-auth-broker.service omp-auth-gateway.service
+matrix-setup
+for dir in "$HOME"/.config/bots/*/; do
+  b=$(basename "$dir")
+  [ "$b" != template ] || continue
+  sudo -n -u bots /usr/local/bin/bot-run "$b" built || bot build "$b"
+  sudo -n -u bots /usr/local/bin/bot-run "$b" has-key || bot key "$b"
+done
+systemctl --user enable --now bot-bridge@{guru,mesh,root}.service \
+  bot-flow-{mesh,mesh-web,root}.timer
+podman --root /srv/kali/storage image exists localhost/kali-pwn || kali --build
 
 if ((${#failed[@]})); then
   echo "Not installed (install by hand or drop from packages.txt): ${failed[*]}"

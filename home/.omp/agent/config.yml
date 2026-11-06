@@ -1,4 +1,4 @@
-setupVersion: 2
+setupVersion: 3
 modelRoles:
   advisor: anthropic/claude-fable-5-1
   default: anthropic/claude-opus-5-5
@@ -43,17 +43,47 @@ tools:
     - ~/.omp/auth-gateway.token
 bash:
   patterns:
-    - { match: "*.ssh*", approval: prompt, reason: "SSH keys" }
-    - { match: "*.config/gh*", approval: prompt, reason: "GitHub token" }
-    - { match: "*gh auth token*", approval: prompt, reason: "GitHub token" }
-    - { match: "*.config/tailscale*", approval: prompt, reason: "Tailscale identity" }
-    - { match: "*keyrings*", approval: prompt, reason: "keyring secrets" }
-    - { match: "*secret-tool*", approval: prompt, reason: "keyring secrets" }
-    - { match: "*.claude*", approval: prompt, reason: "Claude login" }
-    - { match: "*agent.db*", approval: prompt, reason: "omp logins" }
-    - { match: "*history.db*", approval: prompt, reason: "omp history" }
-    - { match: "*.token*", approval: prompt, reason: "auth tokens" }
-    - { match: "*omp token*", approval: prompt, reason: "prints a login token" }
-    - { match: "*omp auth *", approval: prompt, reason: "exports logins" }
-    - { match: "*.omp/agent/memories*", approval: prompt, reason: "memory database" }
-    - { match: "*.omp/agent/sessions*", approval: prompt, reason: "sessions" }
+    - match: "*.ssh*"
+      approval: prompt
+      reason: SSH keys
+    - match: "*.config/gh*"
+      approval: prompt
+      reason: GitHub token
+    - match: "*gh auth token*"
+      approval: prompt
+      reason: GitHub token
+    - match: "*.config/tailscale*"
+      approval: prompt
+      reason: Tailscale identity
+    - match: "*keyrings*"
+      approval: prompt
+      reason: keyring secrets
+    - match: "*secret-tool*"
+      approval: prompt
+      reason: keyring secrets
+    - match: "*.claude*"
+      approval: prompt
+      reason: Claude login
+    - match: "*agent.db*"
+      approval: prompt
+      reason: omp logins
+    - match: "*history.db*"
+      approval: prompt
+      reason: omp history
+    - match: "*.token*"
+      approval: prompt
+      reason: auth tokens
+    - match: "*omp token*"
+      approval: prompt
+      reason: prints a login token
+    - match: "*omp auth *"
+      approval: prompt
+      reason: exports logins
+    - match: "*.omp/agent/memories*"
+      approval: prompt
+      reason: memory database
+    - match: "*.omp/agent/sessions*"
+      approval: prompt
+      reason: sessions
+update:
+  auto: false

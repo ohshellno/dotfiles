@@ -78,9 +78,9 @@ eval "$(zoxide init --cmd cd zsh)"
 
 # Path adjustments
 [ -s "$HOME/.config/envman/load.sh" ] && source "$HOME/.config/envman/load.sh"
-export PATH="/home/ohshellno/.pixi/bin:$PATH"
+export PATH="$HOME/.pixi/bin:$PATH"
 export GOPATH=/opt/go
 export PATH=$GOPATH/bin:$PATH
 export PATH="$HOME/.local/bin:$PATH"
 export STARSHIP_CONFIG=~/.config/starship.toml
-export PATH=/home/ohshellno/.opencode/bin:$PATH
+export PATH=$HOME/.opencode/bin:$PATH

@@ -5,7 +5,7 @@
 zsh starship eza bat git-delta fd ripgrep fzf zoxide atuin carapace-bin
 git lazygit btop tealdeer tree lsof inetutils rsync pv curl wget jq
 unzip zip file 7zip gawk make yazi fastfetch nushell direnv just
-stow duf dust glow doggo hyperfine neovim
+stow duf dust glow doggo hyperfine neovim tmux sqlite gnupg
 
 # Development
 uv shellcheck shfmt bash-language-server lua-language-server tree-sitter-cli
@@ -31,8 +31,8 @@ bun
 
 # Networking and security
 nmap tcpdump iperf3 wireshark-cli bind traceroute psmisc pciutils usbutils
-iproute2 net-tools tailscale arch-audit pacman-contrib
+iproute2 net-tools tailscale arch-audit pacman-contrib nftables
 
 # Phones, boards and containers
 android-tools libimobiledevice usbmuxd ifuse esptool
-podman
+podman distrobox

@@ -1,4 +1,4 @@
-# Tuwunel, the Matrix server for the bots' reports, rootless as ohshellno.
+# Tuwunel, the Matrix server for the bots' reports, rootless as my user.
 # Starts with the login session. Set up once with `matrix-setup`.
 [Unit]
 Description=Tuwunel Matrix server (bot reports)

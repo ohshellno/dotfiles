@@ -4,21 +4,42 @@ Box's NixOS look and tools as plain dotfiles. Everything under `home/` is
 linked into `~` with GNU Stow, so editing a config edits this repo: commit
 to keep it.
 
+## Before wiping
+
+Close omp, plug in a USB stick, then `~/.dotfiles/backup.sh
+/run/media/$USER/<stick>`. It saves the 0day repo, omp's memory, sessions
+and prompt history and Noctalia's bar layout into one file encrypted with a
+passphrase you choose, and checks that it opens. Logins are not saved.
+
 ## Fresh install
 
-1. Install CachyOS with full-disk encryption and Btrfs (snapshots on).
-2. Run:
+1. Tailscale admin console: remove any old `box` machine so the name is
+   free, and turn on MagicDNS and HTTPS (DNS page).
+2. CachyOS installer: hostname `box`, your username, full-disk encryption,
+   Btrfs with snapshots, the Limine boot loader, KDE Plasma (ly and niri
+   replace its login and desktop). No automatic login.
+3. Get the repo (it is private):
 
    ```sh
-   git clone https://github.com/ohshellno/dotfiles ~/.dotfiles
+   sudo pacman -S --needed github-cli
+   gh auth login
+   gh repo clone ohshellno/dotfiles ~/.dotfiles
    ~/.dotfiles/install.sh
    ```
 
-   `install.sh` installs the packages, Claude Code and OMP, links the
-   configs, runs `harden.sh`, and ends by listing anything it could not
-   install.
-3. Open `nvim` once so it installs its plugins, then run `:checkhealth`.
-4. In OMP: `omp plugin install github:ART1KZ/omp-grok-build`.
+   `install.sh` asks for the sudo password once, installs the packages and
+   tools, links the configs, prints a Tailscale login link (log in, it
+   waits), runs `harden.sh`, sets up Matrix (your Matrix password is
+   printed once), builds the bot and kali containers and starts the bot
+   services. It ends by listing anything it could not install.
+4. With omp closed: `~/.dotfiles/restore.sh
+   /run/media/$USER/<stick>/box-backup-….tar.gpg`. It renames the old user
+   and GitHub account to the new ones throughout, and fails if any old name
+   is left.
+5. Start omp and log in again. Open `nvim` once so it installs its plugins,
+   then run `:checkhealth`.
+6. Phone: join the tailnet, then in Element log in at
+   `https://box.<tailnet>.ts.net` with the Matrix password from step 3.
 
 ## Daily use
 
