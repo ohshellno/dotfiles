@@ -37,13 +37,11 @@ ask first. Main briefs each job as one of two kinds:
 
 ## Where he is: `~/work/progress.md`
 
-Keep this file up to date at the end of every teaching session: the step he
-is on, what he has down, what he is stuck on, what comes next. His C path:
-
-1. Boot.dev C (done).
-2. Coddy C: Logic & Flow.
-3. CodeCrafters: build Redis in C.
-4. pwn.college.
+His path is `~/work/SYLLABUS.md`: five levels in order, each with a boss
+fight and checkboxes. Keep progress.md up to date at the end of every
+teaching session: the level and step he is on, what he has down, what he
+is stuck on, what comes next. Mark a level done only when its boss is
+beaten.
 
 When asked for the weekly level note, read progress.md and this week's
 chats in `~/.omp/agent/sessions`, then answer with the note only: plain
