@@ -423,8 +423,12 @@ systemctl daemon-reload
 systemctl enable bots-firewall.service
 systemctl restart bots-firewall.service
 
-# sshd is not enabled, but if it ever runs: keys only, no root, only you.
-# Read before the distribution's 99-archlinux.conf, and the first value wins.
+# sshd: the phone's way in. ufw lets port 22 in only over NetBird; here,
+# keys only, no root, only you. So getting in takes both a NetBird device
+# and my key. (NetBird's own SSH either lets any allowed NetBird device in
+# with no key, or needs a browser login per session that phone SSH apps
+# can't do.) Read before the distribution's 99-archlinux.conf, and the
+# first value wins.
 cat >/etc/ssh/sshd_config.d/10-hardening.conf <<EOF
 PermitRootLogin no
 PasswordAuthentication no
@@ -435,6 +439,8 @@ X11Forwarding no
 EOF
 ssh-keygen -A >/dev/null # sshd -t needs host keys; the first sshd start makes the same
 sshd -t
+systemctl enable sshd.service
+systemctl restart sshd.service
 
 # Kernel: only what CachyOS leaves open. Ignore and never send ICMP
 # redirects (rerouting tricks on hostile networks), log spoofed packets,

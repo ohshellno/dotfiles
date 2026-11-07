@@ -35,7 +35,8 @@ mkdir -p "$stage/omp" "$stage/state"
 printf 'old_user=%s\nold_home=%s\nold_host=%s\nold_gh=%s\nold_gh_id=%s\n' \
   "$USER" "$HOME" "$(uname -n)" "$old_gh" "$old_gh_id" >"$stage/manifest"
 echo "backup.sh: recording old names: user $USER, home $HOME, host $(uname -n), GitHub $old_gh ($old_gh_id)"
-cp -a /srv/kali/0day "$stage/0day"
+# The repo only: snapper's .snapshots inside it are copies, not work.
+rsync -a --exclude=/.snapshots /srv/kali/0day/ "$stage/0day/"
 for d in sessions memories blobs predict terminal-sessions; do
   [ ! -e "$agent/$d" ] || cp -a "$agent/$d" "$stage/omp/"
 done

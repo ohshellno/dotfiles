@@ -38,10 +38,11 @@ done <"$stage/manifest"
 echo "restore.sh: user $OLD_USER -> $USER, home $OLD_HOME -> $HOME, host $OLD_HOST -> $NEW_HOST, GitHub $OLD_GH -> $NEW_GH"
 export OLD_USER OLD_HOME OLD_HOST OLD_GH OLD_GH_ID NEW_GH NEW_GH_ID NEW_HOST
 
-# The 0day repo goes into the empty folder harden.sh made; a folder that
-# already has files (a rerun) is left alone.
-if [ -z "$(ls -A /srv/kali/0day)" ]; then
-  cp -a "$stage/0day/." /srv/kali/0day/
+# The 0day repo goes into the folder harden.sh made, which holds only
+# snapper's .snapshots when fresh; one that already has files (a rerun) is
+# left alone.
+if [ -z "$(ls -A /srv/kali/0day | grep -vx .snapshots)" ]; then
+  rsync -a --exclude=/.snapshots "$stage/0day/" /srv/kali/0day/
 else
   echo "restore.sh: /srv/kali/0day already has files; leaving it as it is"
 fi
