@@ -12,7 +12,7 @@ set -euo pipefail
 
 file=${1:?usage: restore.sh <backup-….tar.gpg>}
 agent=$HOME/.omp/agent
-if pgrep -u "$USER" -af 'bin/omp|pi-coding-agent' | grep -qv -e auth-broker -e auth-gateway; then
+if pgrep -u "$USER" -af 'bin/omp' | grep -qv -e auth-broker -e auth-gateway; then
   echo "restore.sh: close omp first" >&2
   exit 1
 fi

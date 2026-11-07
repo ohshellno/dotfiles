@@ -10,8 +10,9 @@ set -euo pipefail
 
 dest=${1:?usage: backup.sh <folder on the USB stick>}
 [ -d "$dest" ] && [ -w "$dest" ] || { echo "backup.sh: $dest is not a writable folder" >&2; exit 1; }
-# The auth broker and gateway (the bots' services) never touch these files.
-if pgrep -u "$USER" -af 'bin/omp|pi-coding-agent' | grep -qv -e auth-broker -e auth-gateway; then
+# Only an open omp counts: the bots' auth broker and gateway and omp's
+# leftover background workers (__omp_worker_*) never write these files.
+if pgrep -u "$USER" -af 'bin/omp' | grep -qv -e auth-broker -e auth-gateway; then
   echo "backup.sh: close omp first" >&2
   exit 1
 fi
