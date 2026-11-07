@@ -17,8 +17,8 @@ if pgrep -u "$USER" -af 'bin/omp|pi-coding-agent' | grep -qv -e auth-broker -e a
 fi
 
 # The names this setup had, for restore.sh to rewrite to the new ones: the
-# Linux user and home, and the GitHub account gh is logged in as. They go
-# only into the encrypted backup, never into the repo.
+# Linux user and home, the hostname, and the GitHub account gh is logged in
+# as. They go only into the encrypted backup, never into the repo.
 old_gh=$(gh api user --jq .login)
 if [ "$old_gh" = "$(git config user.name)" ]; then
   echo "backup.sh: gh is logged in as the new account ($old_gh); run 'gh auth switch' to the old one first" >&2
@@ -27,14 +27,14 @@ fi
 old_gh_id=$(gh api user --jq .id)
 
 agent=$HOME/.omp/agent
-out=$dest/box-backup-$(date +%Y%m%d-%H%M).tar.gpg
-stage=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/box-backup.XXXXXX")
+out=$dest/backup-$(date +%Y%m%d-%H%M).tar.gpg
+stage=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/backup.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$stage/omp" "$stage/state"
-printf 'old_user=%s\nold_home=%s\nold_gh=%s\nold_gh_id=%s\n' \
-  "$USER" "$HOME" "$old_gh" "$old_gh_id" >"$stage/manifest"
-echo "backup.sh: recording old names: user $USER, home $HOME, GitHub $old_gh ($old_gh_id)"
+printf 'old_user=%s\nold_home=%s\nold_host=%s\nold_gh=%s\nold_gh_id=%s\n' \
+  "$USER" "$HOME" "$(uname -n)" "$old_gh" "$old_gh_id" >"$stage/manifest"
+echo "backup.sh: recording old names: user $USER, home $HOME, host $(uname -n), GitHub $old_gh ($old_gh_id)"
 cp -a /srv/kali/0day "$stage/0day"
 for d in sessions memories blobs predict terminal-sessions; do
   [ ! -e "$agent/$d" ] || cp -a "$agent/$d" "$stage/omp/"
