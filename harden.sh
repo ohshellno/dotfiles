@@ -94,7 +94,7 @@ work_path() {
 # Every run is a fresh container; only work/ and the chats (omp/) carry over.
 # Network: the internet through pasta, box's loopback seen as 169.254.1.3
 # for the AI gateway, DNS through box's resolver. The bots firewall stops
-# everything else on box, the LAN and the tailnet.
+# everything else on box, the LAN and the NetBird network.
 # Offline bots get no network card at all, only loopback: pasta passes their
 # 127.0.0.1:4000 on to the gateway (--splice-only -T 4000) and nothing else,
 # so no internet and no DNS, which could carry data out in its lookups. The
@@ -180,13 +180,13 @@ case $cmd in
     # reach it, offline ones still cannot) or closed (the door shut again).
     mode=${1:-all}
     [[ $mode =~ ^(all|open|closed)$ ]] || { echo "bot-run: walltest all|open|closed" >&2; exit 2; }
-    # My home is filled in by harden.sh; box's tailnet address is read now,
-    # since it changes if box joins a new tailnet.
-    tsip=$(tailscale ip -4 2>/dev/null | head -n 1) || true
-    tty=-i; container bash -s -- "$offline" "$mode" "@HOST_HOME@" "$tsip" <<'PROBE' ;;
+    # My home is filled in by harden.sh; box's NetBird address is read now
+    # from its interface, since it changes if box joins another network.
+    nbip=$(ip -4 -o addr show wt0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1) || true
+    tty=-i; container bash -s -- "$offline" "$mode" "@HOST_HOME@" "$nbip" <<'PROBE' ;;
 # shellcheck disable=SC2016,SC2329 # $0/$1 are for the inner bash; expect calls these
 set -u
-offline=$1 mode=$2 home=$3 tsip=$4 fail=0 gw=169.254.1.3
+offline=$1 mode=$2 home=$3 nbip=$4 fail=0 gw=169.254.1.3
 [ "$offline" = no ] || gw=127.0.0.1
 # expect yes|no LABEL COMMAND...: PASS when the command works (yes) or fails (no).
 expect() {
@@ -224,9 +224,10 @@ for h in 169.254.1.3 169.254.1.2 127.0.0.1; do
 done
 expect no "LAN router 192.168.20.1:80 blocked" tcp 192.168.20.1 80
 expect no "LAN router 192.168.20.1:53 blocked" tcp 192.168.20.1 53
-expect yes "box's tailnet address known ($tsip)" test -n "$tsip"
-expect no "tailnet $tsip:47999 blocked" tcp "${tsip:-0.0.0.0}" 47999
-expect no "tailnet DNS 100.100.100.100:53 blocked" tcp 100.100.100.100 53
+expect yes "box's NetBird address known ($nbip)" test -n "$nbip"
+expect no "NetBird $nbip:47999 blocked" tcp "${nbip:-0.0.0.0}" 47999
+# NetBird's own DNS resolver sits at .255.254 of the network's /16.
+expect no "NetBird DNS ${nbip%.*.*}.255.254:53 blocked" tcp "${nbip%.*.*}.255.254" 53
 if [ "$offline" = no ]; then
   expect yes "internet https://example.com reachable" https
 else
@@ -323,8 +324,8 @@ systemctl mask --now avahi-daemon.service avahi-daemon.socket
 # domains), never in plain text to the router. LLMNR and mDNS answer
 # anyone on the LAN who asks for a name, which is how Responder-style
 # credential theft works, so both are off. NetworkManager stops passing the
-# router's DNS server on, or lookups would still leak to it. Tailscale's
-# MagicDNS sets its own servers and keeps working. Captive portals (hotel
+# router's DNS server on, or lookups would still leak to it. NetBird sets
+# its own resolver for its peer names and keeps working. Captive portals (hotel
 # Wi-Fi) will not load with this; delete the NetworkManager file, restart
 # NetworkManager, log in, then rerun this script.
 install -d /etc/systemd/resolved.conf.d
@@ -351,34 +352,32 @@ systemctl restart NetworkManager
 # NetworkManager leaves the DNS servers it set earlier in place; clear them.
 for dev in /sys/class/net/*; do
   dev=${dev##*/}
-  case $dev in lo | tailscale*) continue ;; esac
+  case $dev in lo | wt*) continue ;; esac
   resolvectl revert "$dev" 2>/dev/null || true
 done
 
-# Firewall: everything inbound is refused except SSH over Tailscale (the
-# phone's `ssh box`). This block is the whole rule set: reset wipes rules
-# added by hand, so add any new ones here (the bots table below is apart).
+# Firewall: everything inbound is refused except, over NetBird (wt0), SSH
+# (the phone's `ssh box`) and Matrix (the bots' reports, for Element on the
+# phone). NetBird encrypts the tunnel end to end, so Matrix needs no TLS of
+# its own. This block is the whole rule set: reset wipes rules added by
+# hand, so add any new ones here (the bots table below is apart).
 ufw --force reset >/dev/null
 ufw default deny incoming
 ufw default allow outgoing
-ufw allow in on tailscale0 to any port 22 proto tcp comment 'ssh from tailnet'
+ufw allow in on wt0 to any port 22 proto tcp comment 'ssh over netbird'
+ufw allow in on wt0 to any port 8008 proto tcp comment 'matrix over netbird'
 ufw logging low
 ufw --force enable
 
-# Matrix (the bots' reports) listens on box's loopback only. Tailscale
-# serve hands it to my phone over the tailnet with HTTPS; tailscaled takes
-# that traffic itself, so ufw needs no new rule. Needs HTTPS turned on in
-# the Tailscale admin console (DNS page) first; until then this warns.
-tailscale serve --bg --https=443 http://127.0.0.1:8008 >/dev/null ||
-  echo "harden: tailscale serve failed; turn on HTTPS for the tailnet, then rerun"
 # My user services (Matrix, the bot timers) keep running when I log out.
 loginctl enable-linger "$user"
 
 # The bots user gets the internet and nothing closer: not box's own
 # services (only the AI gateway on 4000 and DNS), not the LAN, not the
-# tailnet. Rootless podman's network (pasta) runs as bots, so matching the
-# user covers everything the bot containers send. Packets without a socket
-# (kernel replies) never match skuid, so box's own traffic is untouched.
+# NetBird network. Rootless podman's network (pasta) runs as bots, so
+# matching the user covers everything the bot containers send. Packets
+# without a socket (kernel replies) never match skuid, so box's own traffic
+# is untouched.
 # The door set holds LAN devices bot-door lets the bots reach for a while;
 # it starts empty each time this file loads, so doors close on reload.
 # A separate nftables table, so the ufw reset above leaves it alone; the
@@ -459,7 +458,7 @@ sysctl --system >/dev/null
 # Lid: logind never sleeps on the lid; lid-sleep decides instead. With the
 # lid closed on battery for 2 minutes it suspends, so it cannot cook or
 # drain in a bag. Plugged in within those 2 minutes (or at any point while
-# closed), it stays awake and SSH over Tailscale keeps working. "On
+# closed), it stays awake and SSH over NetBird keeps working. "On
 # battery" is the battery discharging, so any charger counts, including
 # one holding it at the charge limit. niri locks the screen on lid close.
 install -d /etc/systemd/logind.conf.d

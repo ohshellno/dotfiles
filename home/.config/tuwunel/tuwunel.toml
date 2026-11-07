@@ -1,15 +1,15 @@
 # Tuwunel, the Matrix server the bots' reports land in. Runs in podman
 # (~/.config/containers/systemd/tuwunel.container), reached from box on
-# 127.0.0.1:8008 and from the phone through `tailscale serve`.
-# The server name (box's tailnet name) is not here: matrix-setup derives it
-# once and writes it to ~/.config/tuwunel/server.env, because it can never
-# change after the first start.
+# 127.0.0.1:8008 and from the phone over NetBird on box's NetBird address.
+# The server name (box's hostname) is not here: matrix-setup writes it once
+# to ~/.config/tuwunel/server.env, because it can never change after the
+# first start.
 
 [global]
 database_path = "/var/lib/tuwunel"
 
 # Inside the container it has to listen on all addresses; podman publishes
-# the port on box's 127.0.0.1 only.
+# the port on box, and ufw lets it in only over NetBird.
 address = ["0.0.0.0"]
 port = 8008
 

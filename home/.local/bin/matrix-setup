@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # matrix-setup: set up the Matrix server for the bots' reports. Safe to
 # rerun: it only adds what is missing.
-#  - names the server after box's tailnet name (fixed forever after)
+#  - names the server after box's hostname (fixed forever after)
 #  - makes the users: me, named after my Linux user (admin, password printed
 #    once), and one per bot
 #  - logs each bot in and keeps its token in ~/.local/state/matrix
@@ -9,8 +9,9 @@
 #    to all
 #  - deactivates the retired bots, which takes them out of their rooms, and
 #    drops their tokens
-# The rooms are not encrypted: the server is only reachable from box and
-# the tailnet, and matrix-post stays a plain curl call.
+# The rooms are not encrypted: the server is only reachable from box and,
+# through NetBird's encrypted tunnel, my phone; matrix-post stays a plain
+# curl call.
 set -euo pipefail
 
 bots=(main mesh root guru)
@@ -68,14 +69,11 @@ mkdir -p "$data"
 install -d -m 700 "$state"
 
 # The server name is part of every user and room ID and can never change.
-# Taken once from Tailscale; a database without it means something is off.
+# It is box's hostname, so changing VPNs never touches Matrix. Kept in a
+# file: a database without it means something is off.
 if [ ! -f "$env" ]; then
   [ -z "$(ls -A "$data")" ] || die "$data has a database but $env is gone; put it back"
-  server=$(tailscale status --json | jq -r '.Self.DNSName // empty')
-  server=${server%.}
-  [ -n "$server" ] || die "Tailscale is not up, so box has no tailnet name"
-  printf 'TUWUNEL_SERVER_NAME=%s\nTUWUNEL_WELL_KNOWN__CLIENT=https://%s\n' \
-    "$server" "$server" >"$env"
+  printf 'TUWUNEL_SERVER_NAME=%s\n' "$(uname -n)" >"$env"
 fi
 server=$(sed -n 's/^TUWUNEL_SERVER_NAME=//p' "$env")
 me=@$USER:$server
@@ -162,9 +160,10 @@ if [ -n "$my_pw" ]; then
   echo "Your login (shown once, change it in Element): user $me, password $my_pw"
 fi
 
-# The phone reaches the server through tailscale serve (HTTPS, tailnet
-# only). Setting it needs root once; it stays across reboots.
-if ! tailscale serve status --json |
-  jq -e --arg h "$server:443" '.Web[$h].Handlers["/"].Proxy == "http://127.0.0.1:8008"' >/dev/null; then
-  echo "For the phone, run once: sudo tailscale serve --bg --https=443 http://127.0.0.1:8008"
+# The phone reaches the server over NetBird; harden.sh lets 8008 in on wt0.
+nbip=$(ip -4 -o addr show wt0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)
+if [ -n "$nbip" ]; then
+  echo "Phone (on NetBird): in Element use homeserver http://$nbip:8008"
+else
+  echo "NetBird is not up, so the phone cannot reach Matrix yet: sudo netbird up"
 fi

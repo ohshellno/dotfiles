@@ -50,7 +50,7 @@ echo "${out:-none}"
 section "listening TCP sockets"
 ss -Htln | awk '{print $4}' | sort -u
 
-section "DNS servers (expect Quad9 only, plus MagicDNS on tailscale0)"
+section "DNS servers (expect Quad9 only, plus NetBird's resolver on wt0)"
 resolvectl dns
 
 # The live rules need root; the unit states and the rule files don't.

@@ -10,8 +10,9 @@ security change matters, not just what it does.
 - niri compositor, Noctalia shell, ly login on tty1, zsh, herdr as the
   terminal multiplexer, Neovim with lazy.nvim.
 - Packages come from paru (repos and AUR). `up` updates the system.
-- Network: ufw refuses everything inbound except SSH on `tailscale0`.
-  DNS goes only to Quad9 over TLS. Remote access is Tailscale SSH.
+- Network: ufw refuses everything inbound except SSH and Matrix on NetBird
+  (`wt0`). DNS goes only to Quad9 over TLS. Remote access is SSH over
+  NetBird.
 - ThinkPad X1 Yoga 2nd gen. Lid closed: locked, panel off. On the charger
   it stays awake for SSH; after 2 minutes closed on battery it sleeps
   (`lid-sleep.service`). The battery charges only between 75% and 80%.

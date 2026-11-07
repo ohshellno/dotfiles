@@ -29,10 +29,11 @@ Something needs ohshellno when:
   at an installed version older than the fixed one;
 - a unit failed;
 - something listens on 0.0.0.0, [::], * or a LAN address. Loopback and the
-  tailnet are expected (AI gateway 4000, broker 8765, Matrix 8008, DNS 53);
-- DNS is anything but Quad9 (tailscale0 using 100.100.100.100 is fine);
-- ufw or bots-firewall is not active, or ufw allows more than ssh in on
-  tailscale0;
+  NetBird network are expected (AI gateway 4000, broker 8765, Matrix 8008,
+  DNS 53);
+- DNS is anything but Quad9 (NetBird's own resolver on wt0 is fine);
+- ufw or bots-firewall is not active, or ufw allows more than ssh (22) and
+  Matrix (8008) in on wt0;
 - blocked inbound attempts look like someone trying: many hits from one
   source, a scan across ports, SSH or admin ports from the LAN, anything
   from a public address. A few stray hits are normal; the dropped

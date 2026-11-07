@@ -39,13 +39,13 @@ firewall (harden.sh), the omp auth gateway, folders in
 
 ## Matrix
 
-Tuwunel in rootless podman, 127.0.0.1 only, federation and registration
-off, phone reaches it over Tailscale (`tailscale serve`). Rooms: main,
-mesh, root, guru. Not end-to-end encrypted: traffic rides Tailscale's
-WireGuard plus HTTPS, the database sits on box's LUKS disk.
+Tuwunel in rootless podman, federation and registration off; ufw lets the
+phone reach it only over NetBird (port 8008 on wt0). Rooms: main, mesh,
+root, guru. Not end-to-end encrypted: traffic rides NetBird's WireGuard
+tunnel, the database sits on box's LUKS disk.
 
 ## Proof
 
 `bot-walltest`: no box files, no box services but the gateway, no LAN,
-no tailnet; mesh also no internet; the door opens to one device and
+no NetBird network; mesh also no internet; the door opens to one device and
 closes.

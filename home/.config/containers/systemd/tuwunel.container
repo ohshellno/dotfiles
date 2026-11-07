@@ -8,8 +8,9 @@ ContainerName=tuwunel
 # Pinned: an upgrade can migrate the database, so it is a choice, not a
 # surprise. Releases: https://github.com/matrix-construct/tuwunel/releases
 Image=docker.io/jevolk/tuwunel:v1.9.4
-# Only box itself can reach it; the phone comes in through tailscale serve.
-PublishPort=127.0.0.1:8008:8008
+# Published on every address of box; ufw (harden.sh) lets it in only from
+# NetBird (wt0), so box and my phone reach it and the LAN does not.
+PublishPort=8008:8008
 Volume=%h/.local/share/tuwunel:/var/lib/tuwunel
 Volume=%h/.config/tuwunel/tuwunel.toml:/etc/tuwunel.toml:ro
 Environment=TUWUNEL_CONFIG=/etc/tuwunel.toml

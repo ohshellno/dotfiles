@@ -13,8 +13,8 @@ passphrase you choose, and checks that it opens. Logins are not saved.
 
 ## Fresh install
 
-1. Tailscale admin console: remove any old `box` machine so the name is
-   free, and turn on MagicDNS and HTTPS (DNS page).
+1. NetBird dashboard (app.netbird.io, logged in with your GitHub): remove
+   any old `box` peer so the name is free.
 2. CachyOS installer: hostname `box`, your username, full-disk encryption,
    Btrfs with snapshots, the Limine boot loader, KDE Plasma (ly and niri
    replace its login and desktop). No automatic login.
@@ -28,7 +28,7 @@ passphrase you choose, and checks that it opens. Logins are not saved.
    ```
 
    `install.sh` asks for the sudo password once, installs the packages and
-   tools, links the configs, prints a Tailscale login link (log in, it
+   tools, links the configs, prints a NetBird login link (log in, it
    waits), runs `harden.sh`, sets up Matrix (your Matrix password is
    printed once), builds the bot and kali containers and starts the bot
    services. It ends by listing anything it could not install.
@@ -38,8 +38,8 @@ passphrase you choose, and checks that it opens. Logins are not saved.
    is left.
 5. Start omp and log in again. Open `nvim` once so it installs its plugins,
    then run `:checkhealth`.
-6. Phone: join the tailnet, then in Element log in at
-   `https://box.<tailnet>.ts.net` with the Matrix password from step 3.
+6. Phone: install the NetBird app and log in the same way, then in Element
+   use the homeserver address and password `install.sh` printed in step 3.
 
 ## Daily use
 
@@ -52,8 +52,8 @@ passphrase you choose, and checks that it opens. Logins are not saved.
   names box or me, wiped on exit. `kali --build` rebuilds it from
   `~/.config/kali/`.
 - `harden.sh` holds the system setup outside `~`: hourly snapshots of `/`,
-  `/home` and `/srv/kali/0day`, a firewall that only lets SSH in over
-  Tailscale, DNS encrypted to Quad9, no LLMNR/mDNS/avahi/KDE Connect,
+  `/home` and `/srv/kali/0day`, a firewall that only lets SSH and Matrix in
+  over NetBird, DNS encrypted to Quad9, no LLMNR/mDNS/avahi/KDE Connect,
   key-only sshd and stricter kernel settings. It also keeps the laptop
   awake with the lid
   closed on the charger (screen locked and off, so SSH still works); closed

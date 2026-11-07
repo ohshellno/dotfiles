@@ -76,14 +76,17 @@ done
 sudo systemctl disable getty@tty1.service ly@tty2.service 2>/dev/null || true
 sudo systemctl enable ly@tty1.service
 
-# Box joins the tailnet before harden.sh: the firewall, `tailscale serve`
-# (Matrix over HTTPS) and the bots' wall test all need it. The first run
-# prints a login link; open it and log in.
-sudo systemctl enable --now tailscaled.service
-tailscale ip -4 >/dev/null 2>&1 || sudo tailscale up
+# Box joins NetBird before harden.sh, whose wall test checks box's NetBird
+# address. NetBird writes its own service unit: the package only ships a
+# template whose socket the netbird command does not look for. The first
+# `netbird up` prints a login link; open it and log in.
+[ -f /etc/systemd/system/netbird.service ] || sudo netbird service install
+sudo systemctl enable --now netbird.service
+ip -4 -o addr show wt0 2>/dev/null | grep -q inet || sudo netbird up
 ./harden.sh
 
-# ~/Projects/0day is the kali container's work folder, kept on /srv by harden.sh.
+# ~/Projects/0day is the kali container's work folder, kept on /srv by
+# harden.sh.
 mkdir -p "$HOME/Projects"
 ln -sfn /srv/kali/0day "$HOME/Projects/0day"
 

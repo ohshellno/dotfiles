@@ -65,7 +65,7 @@ entry boots. Later: TPM2 + PIN LUKS unlock.
 Not distrobox: it shares the whole `$HOME` by design, so its tools could
 read `~/.ssh` and tokens. `kali` is a rootless podman container that only
 mounts `pwn/`, drops all capabilities, has no network unless `--net`, and
-hides box's hostname, LAN IP and tailnet name. Its storage and 0day live
+hides box's hostname, LAN IP and NetBird name. Its storage and 0day live
 in `/srv/kali` (made by `harden.sh`), so mount paths in the container don't show
 my username. Still visible: the disk's LUKS ID, which only a VM would hide.
 
@@ -78,13 +78,14 @@ bubblewrap or podman with only the project mounted.
 ## 6. Off-device backups (open)
 
 Snapper snapshots live on the same SSD. Use restic or kopia, encrypted, to a
-tailnet machine or B2/S3 on a timer. Include `~/.omp/agent/memories/`; it is
+NetBird peer or B2/S3 on a timer. Include `~/.omp/agent/memories/`; it is
 not in the dotfiles.
 
-## 7. Tailscale (open, admin console)
+## 7. NetBird (open, dashboard)
 
-Turn on SSH check mode and Tailnet Lock. Today a compromised tailnet device
-or Tailscale account means a shell on box.
+Replace the default policy, which lets every peer reach every other, with
+one that lets only my phone reach box on SSH (22) and Matrix (8008). Today
+a compromised peer or NetBird account means a path to box's SSH.
 
 ## 8. Smaller items (open)
 

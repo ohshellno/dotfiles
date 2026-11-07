@@ -22,7 +22,7 @@ build() (
 
 case "${1:-}" in
   "") ;;
-  --net) net=(--dns-search .) ;; # . drops box's tailnet search domain
+  --net) net=(--dns-search .) ;; # . drops box's NetBird search domain
   --build) build; exit ;;
   *) echo "usage: kali [--net | --build]" >&2; exit 2 ;;
 esac

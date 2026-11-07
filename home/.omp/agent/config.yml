@@ -31,7 +31,7 @@ tools:
   restrictedFolders:
     - ~/.ssh
     - ~/.config/gh
-    - ~/.config/tailscale
+    - /etc/netbird
     - ~/.local/share/keyrings
     - ~/.claude
     - ~/.claude.json
@@ -52,9 +52,9 @@ bash:
     - match: "*gh auth token*"
       approval: prompt
       reason: GitHub token
-    - match: "*.config/tailscale*"
+    - match: "*/etc/netbird*"
       approval: prompt
-      reason: Tailscale identity
+      reason: NetBird identity
     - match: "*keyrings*"
       approval: prompt
       reason: keyring secrets
